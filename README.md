@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/nexulon.png" alt="Nexulon Switcher" width="112">
+</p>
+
 # Nexulon Switcher
 
 [![build](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml/badge.svg)](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml)
