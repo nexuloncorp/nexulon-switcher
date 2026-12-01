@@ -6,7 +6,7 @@ seriously.
 ## Supported versions
 
 Only the builds published on the
-[releases page](https://github.com/RayanFZ/nexulon-switcher/releases) are
+[releases page](https://github.com/nexuloncorp/nexulon-switcher/releases) are
 supported. Each fix replaces the current release assets, so always test the
 latest download before reporting.
 
@@ -15,7 +15,7 @@ latest download before reporting.
 Do **not** open a public issue for a security problem.
 
 Use the repository's **Security → Report a vulnerability** button
-(<https://github.com/RayanFZ/nexulon-switcher/security/advisories/new>), which
+(<https://github.com/nexuloncorp/nexulon-switcher/security/advisories/new>), which
 opens a private advisory visible only to the maintainer.
 
 Please include:

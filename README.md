@@ -1,6 +1,6 @@
 # Nexulon Switcher
 
-[![build](https://github.com/RayanFZ/nexulon-switcher/actions/workflows/build.yml/badge.svg)](https://github.com/RayanFZ/nexulon-switcher/actions/workflows/build.yml)
+[![build](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml/badge.svg)](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml)
 
 A native Windows account switcher for game launchers, browsers and desktop
 apps, written in Rust. It keeps the habit that matters — **double-click an
@@ -420,14 +420,14 @@ Never point `--dump switch` at real data unless you intend to switch.
 
 ## Contributing
 
-Bugs and ideas go to [Issues](https://github.com/RayanFZ/nexulon-switcher/issues).
+Bugs and ideas go to [Issues](https://github.com/nexuloncorp/nexulon-switcher/issues).
 See [CONTRIBUTING.md](CONTRIBUTING.md) for what to include — and never attach
 saved logins, session files or tokens.
 
 ## Security
 
 Report vulnerabilities privately through
-[Security advisories](https://github.com/RayanFZ/nexulon-switcher/security/advisories/new),
+[Security advisories](https://github.com/nexuloncorp/nexulon-switcher/security/advisories/new),
 not in a public issue. See [SECURITY.md](SECURITY.md) for scope and what to
 include.
 
