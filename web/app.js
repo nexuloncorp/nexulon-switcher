@@ -30,7 +30,8 @@ const SORTS = [
   { id: 'recent', name: 'Recent first' },
   { id: 'az', name: 'Name A–Z' },
   { id: 'za', name: 'Name Z–A' },
-  { id: 'most', name: 'Most used' }
+  { id: 'most', name: 'Most used' },
+  { id: 'custom', name: 'Custom order' }
 ];
 
 const VIEWS = [
@@ -111,7 +112,11 @@ const ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   settings: '<circle cx="12" cy="12" r="3.4"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 5H5v2a3 3 0 0 0 3 3"/><path d="M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v3"/><path d="M8 20h8"/><path d="M10 20v-3h4v3"/>',
-  chart: '<path d="M4 20V10M10 20V4M16 20v-7"/><path d="M2 20h20"/>'
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7"/><path d="M2 20h20"/>',
+  download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
+  upload: '<path d="M12 20V9"/><path d="m7 14 5-5 5 5"/><path d="M5 4h14"/>',
+  up: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
+  down: '<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>'
 };
 
 /* -- helpers -------------------------------------------------------------- */
@@ -245,6 +250,13 @@ let cardClickTimer = 0;
 let uiSaveTimer = null;
 let pendingUI = {};
 let windowThemeTimer = 0;
+let draggingAccount = null;
+let dropTarget = null;
+let orderSaveChain = Promise.resolve();
+let lastDropAt = 0;
+let sessionPickerBusy = false;
+let backupCheckRunning = false;
+let backupErrorShown = false;
 
 function hexColor(value, fallback) {
   const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value || '').trim());
@@ -453,6 +465,10 @@ function renderHead(data) {
         ${VIEWS.map((entry) => `<button class="view-btn ${view === entry.id ? 'active' : ''}" data-view="${entry.id}" title="${entry.name} view" aria-pressed="${view === entry.id}">${svgIcon(entry.icon)}<span>${entry.name}</span></button>`).join('')}
       </div>
       <button class="btn ghost" data-action="detect" title="Find the launcher folder automatically">${svgIcon('search')}<span>Detect folder</span></button>
+      ${isProfile ? '' : `
+        <button class="btn ghost" data-action="import-sessions" title="Import accounts from a Nexulon session package">${svgIcon('upload')}<span>Import</span></button>
+        ${count ? `<button class="btn ghost" data-action="export-platform" title="Export every saved account for ${esc(state.platform)}">${svgIcon('download')}<span>Export</span></button>` : ''}
+      `}
       ${isProfile
         ? `<button class="btn primary" data-action="reload" title="Read the profile list again">${svgIcon('refresh')}<span>Reload profiles</span></button>`
         : `${canFreshSignIn()
@@ -474,15 +490,30 @@ function sortedAccounts() {
       || (account.id || '').toLowerCase().includes(query);
   });
   const score = (account) => stats[keyFor(state.platform, account.name)] || {};
+  const storedOrder = new Map(state.accounts.map((account, index) => [account.name, index]));
+  const orderOf = (account) => storedOrder.has(account.name)
+    ? storedOrder.get(account.name)
+    : Number.MAX_SAFE_INTEGER;
   const comparators = {
     recent: (a, b) => (score(b).last || 0) - (score(a).last || 0) || a.name.localeCompare(b.name),
     az: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
     za: (a, b) => b.name.localeCompare(a.name, undefined, { sensitivity: 'base' }),
-    most: (a, b) => (score(b).count || 0) - (score(a).count || 0) || a.name.localeCompare(b.name)
+    most: (a, b) => (score(b).count || 0) - (score(a).count || 0) || a.name.localeCompare(b.name),
+    custom: (a, b) => orderOf(a) - orderOf(b)
+      || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
   };
   const compare = comparators[state.ui.sort] || comparators.recent;
-  const rank = (account) => account.current ? 0 : (favorites.includes(account.name) ? 1 : 2);
+  // Custom order is exactly what the user arranged. The other modes keep the
+  // signed-in account and pinned favourites on top.
+  const rank = state.ui.sort === 'custom'
+    ? () => 0
+    : (account) => account.current ? 0 : (favorites.includes(account.name) ? 1 : 2);
   return base.sort((a, b) => rank(a) - rank(b) || compare(a, b));
+}
+
+function accountsCanReorder() {
+  const profileMode = (state.platformData && state.platformData.mode) === 'profile';
+  return !profileMode && !state.busy && !state.query.trim() && state.accounts.length > 1;
 }
 
 function cardHTML(account, index) {
@@ -504,9 +535,11 @@ function cardHTML(account, index) {
   // Keep a circle on every card. A fetched banner is used as the avatar until
   // the account gets its own picture, so a cover never leaves an empty slot.
   const avatarSrc = account.avatar || cover;
+  const draggable = accountsCanReorder();
   return `
     <article class="card ${account.current ? 'current' : ''} ${cover ? 'has-cover' : ''}"
              data-name="${esc(account.name)}" data-index="${index}" tabindex="0"
+             draggable="${draggable ? 'true' : 'false'}"
              style="--h1:${h1};--h2:${h2};animation-delay:${Math.min(index * 24, 260)}ms"
              aria-label="${esc(account.name)}${account.current ? ', signed in' : ''}">
       ${cover ? `<div class="card-cover"><img src="${esc(cover)}" alt=""></div>` : ''}
@@ -533,6 +566,7 @@ function cardHTML(account, index) {
 }
 
 function renderRoster() {
+  resetDragState();
   state.visible = sortedAccounts();
   const roster = $('#roster');
   roster.dataset.view = VIEWS.some((entry) => entry.id === state.ui.view) ? state.ui.view : 'grid';
@@ -584,6 +618,114 @@ function moveSelection(delta) {
   paintSelection();
 }
 
+/* -- drag to reorder ------------------------------------------------------ */
+function clearDropMarks() {
+  $$('#roster .card.drop-before, #roster .card.drop-after').forEach((card) => {
+    card.classList.remove('drop-before', 'drop-after');
+  });
+}
+
+function resetDragState() {
+  draggingAccount = null;
+  dropTarget = null;
+  clearDropMarks();
+  const roster = $('#roster');
+  if (roster) roster.classList.remove('is-dragging');
+  $$('#roster .card.dragging').forEach((card) => card.classList.remove('dragging'));
+}
+
+function syncDragAvailability() {
+  const draggable = accountsCanReorder() ? 'true' : 'false';
+  $$('#roster .card').forEach((card) => card.setAttribute('draggable', draggable));
+}
+
+function accountDropSide(card, event) {
+  const rect = card.getBoundingClientRect();
+  const details = $('#roster').dataset.view === 'details';
+  if (details) return event.clientY > rect.top + rect.height / 2 ? 'after' : 'before';
+  // The roster is a grid. When the pointer is inside a card the horizontal
+  // half decides the insertion point; near the top or bottom edge the next
+  // row should win instead.
+  if (event.clientY > rect.top + rect.height * 0.32
+      && event.clientY < rect.bottom - rect.height * 0.32) {
+    return event.clientX > rect.left + rect.width / 2 ? 'after' : 'before';
+  }
+  return event.clientY > rect.top + rect.height / 2 ? 'after' : 'before';
+}
+
+function persistOrder(platform, names) {
+  // Requests are answered on separate worker threads, so two quick drags could
+  // otherwise reach order.json out of sequence. Chain them: the newest layout
+  // is always written last.
+  orderSaveChain = orderSaveChain
+    .catch(() => {})
+    .then(() => call('reorder', { platform, names }));
+  return orderSaveChain;
+}
+
+function visibleArrangement() {
+  // The user is arranging the cards as they are currently drawn. Custom order
+  // ignores the signed-in/favourite ranking, so start from the visible order to
+  // keep the first move from jumping the whole roster.
+  return (state.visible.length === state.accounts.length ? state.visible : state.accounts).slice();
+}
+
+function applyAccountOrder(full, movedName, options = {}) {
+  state.accounts = full;
+  // A manual arrangement only makes sense in custom mode; remember that
+  // choice so later launches open the roster exactly as it was left. Flush the
+  // debounced preference save immediately so a quick exit cannot lose it.
+  if (state.ui.sort !== 'custom') {
+    saveUI({ sort: 'custom' });
+    flushUI();
+  }
+  state.selected = full.findIndex((account) => account.name === movedName);
+  renderRoster();
+  setStatus(`Order saved · ${full.length} accounts`);
+  const platform = state.platform;
+  persistOrder(platform, full.map((account) => account.name))
+    .catch(async (error) => {
+      toast('error', 'Could not save the order', error.message);
+      if (state.platform !== platform) return;
+      await refreshAccounts({ keepStatus: true });
+    });
+  if (options.focus) {
+    setTimeout(() => {
+      const card = $$('#roster .card').find((entry) => entry.dataset.name === movedName);
+      if (card) card.focus();
+    }, 0);
+  }
+}
+
+function reorderAccount(draggedName, targetName, side) {
+  if (!draggedName || !targetName || draggedName === targetName) return;
+  const full = visibleArrangement();
+  const from = full.findIndex((account) => account.name === draggedName);
+  if (from < 0) return;
+  const [moved] = full.splice(from, 1);
+  let to = full.findIndex((account) => account.name === targetName);
+  if (to < 0) return;
+  if (side === 'after') to += 1;
+  full.splice(to, 0, moved);
+  applyAccountOrder(full, draggedName);
+}
+
+function moveAccount(name, where) {
+  if (!accountsCanReorder()) return;
+  const full = visibleArrangement();
+  const from = full.findIndex((account) => account.name === name);
+  if (from < 0) return;
+  let to = from;
+  if (where === 'top') to = 0;
+  else if (where === 'bottom') to = full.length - 1;
+  else if (where === 'up') to = Math.max(0, from - 1);
+  else if (where === 'down') to = Math.min(full.length - 1, from + 1);
+  if (to === from) return;
+  const [moved] = full.splice(from, 1);
+  full.splice(to, 0, moved);
+  applyAccountOrder(full, name, { focus: true });
+}
+
 function renderSkeleton() {
   $('#platform-head').innerHTML = '';
   $('#roster').innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join('');
@@ -597,6 +739,13 @@ async function selectPlatform(name, options = {}) {
   state.platform = name;
   state.query = '';
   state.selected = -1;
+  // Drop the previous roster before the request starts. Otherwise keyboard
+  // shortcuts can still act on the old accounts under the new platform name
+  // while the skeleton is showing.
+  state.platformData = null;
+  state.accounts = [];
+  state.visible = [];
+  state.current = null;
   $('#search').value = '';
   renderRail();
   renderSkeleton();
@@ -618,19 +767,40 @@ async function selectPlatform(name, options = {}) {
     if (!options.silent) saveUI({ lastPlatform: name });
     if (!options.keepStatus) setStatus(`${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'} loaded`);
   } catch (error) {
+    if (state.platform !== name) return;
     toast('error', 'Could not open platform', error.message);
     setStatus('Platform failed to load', 'error');
+    $('#roster').innerHTML = `
+      <div class="empty">
+        <div class="orb">${svgIcon('alert')}</div>
+        <h3>Could not open ${esc(name)}</h3>
+        <p>${esc(error.message)}</p>
+        <button class="btn" data-action="reload">${svgIcon('refresh')} Try again</button>
+      </div>
+    `;
   }
 }
 
 async function refreshAccounts(options = {}) {
-  if (!state.platform) return;
+  const platformName = state.platform;
+  if (!platformName) return;
+  // A drag may still be writing order.json on a worker thread. Wait for it so
+  // the refresh cannot redraw the old arrangement over the new one.
+  const chain = orderSaveChain;
+  await chain.catch(() => {});
+  if (state.platform !== platformName) return;
   try {
-    const data = await call('accounts', { platform: state.platform });
+    const data = await call('accounts', { platform: platformName });
+    // The user may have switched platforms while the request was in flight.
+    if (state.platform !== platformName) return;
+    // A drag that landed during the request would have started another order
+    // write after this request read the roster. Fetch again instead of drawing
+    // the arrangement that preceded the drop.
+    if (orderSaveChain !== chain) return refreshAccounts(options);
     state.platformData = data;
     state.accounts = data.accounts || [];
     state.current = data.current || null;
-    const platform = state.platforms.find((entry) => entry.name === state.platform);
+    const platform = state.platforms.find((entry) => entry.name === platformName);
     if (platform) {
       platform.accounts = state.accounts.length;
       platform.accountNames = state.accounts.map((account) => account.name);
@@ -641,6 +811,7 @@ async function refreshAccounts(options = {}) {
     renderRoster();
     if (!options.keepStatus) setStatus(`Refreshed ${state.accounts.length} account${state.accounts.length === 1 ? '' : 's'}`);
   } catch (error) {
+    if (state.platform !== platformName) return;
     toast('error', 'Refresh failed', error.message);
   }
 }
@@ -656,6 +827,7 @@ async function reloadPlatforms() {
 /* -- switching ------------------------------------------------------------ */
 async function switchAccount(name, cardElement) {
   if (!name || state.busy) return;
+  const platformName = state.platform;
   state.busy = true;
   setStatus(`Switching to ${name}…`, 'busy');
   const card = cardElement || $$('#roster .card').find((entry) => entry.dataset.name === name);
@@ -665,12 +837,15 @@ async function switchAccount(name, cardElement) {
   }
   try {
     const result = await call('switch', {
-      platform: state.platform,
+      platform: platformName,
       account: name,
       clear: state.prefs.clearOldLogin !== false,
       start: state.prefs.startLauncher !== false
     });
-    recordUsage(name);
+    // The user may have opened another platform while the launcher was
+    // restarting. Usage and profile refreshes belong to the platform that
+    // actually switched, not whichever one is on screen now.
+    if (state.platform === platformName) recordUsage(name);
     const started = result && result.started;
     const stuck = (result && result.stillRunning) || [];
     if (stuck.length) {
@@ -679,18 +854,23 @@ async function switchAccount(name, cardElement) {
       toast('success', `Signed in as ${name}`, started ? 'The launcher is starting.' : 'The launcher was left closed.');
     }
     setStatus(`Signed in as ${name}`);
-    if (started) scheduleAutoPull(state.platform, name, 8000);
+    if (started && state.platform === platformName) scheduleAutoPull(platformName, name, 8000);
     await refreshAccounts({ keepStatus: true });
   } catch (error) {
     toast('error', 'Switch failed', error.message);
     setStatus('Switch failed', 'error');
+  } finally {
+    state.busy = false;
     if (card) {
       card.classList.remove('busy');
       const spinner = $('.spinner', card);
       if (spinner) spinner.remove();
     }
-  } finally {
-    state.busy = false;
+    // The refresh above renders while state.busy is true, which marks every
+    // card as non-draggable. Flip the attribute back without drawing the whole
+    // roster a second time. This must also cover a platform the user opened
+    // while the switch was still running.
+    syncDragAvailability();
   }
 }
 
@@ -720,6 +900,8 @@ function openAccountMenu(name, anchor) {
   const pinned = isFavorite(name);
   const isProfile = (state.platformData && state.platformData.mode) === 'profile';
   const isRiot = /riot/i.test(state.platform || '');
+  const arrangeIndex = state.visible.findIndex((account) => account.name === name);
+  const canArrange = !isProfile && accountsCanReorder() && arrangeIndex >= 0;
   const menu = document.createElement('div');
   menu.className = 'popover';
   menu.innerHTML = `
@@ -734,6 +916,14 @@ function openAccountMenu(name, anchor) {
     <button class="pop-item" data-act="fav">${svgIcon('star')} ${pinned ? 'Unpin from top' : 'Pin to top'}</button>
     <button class="pop-item" data-act="notes">${svgIcon('note')} Edit notes</button>
     ${isProfile ? '' : `<button class="pop-item" data-act="rename">${svgIcon('edit')} Rename</button>`}
+    ${canArrange ? `
+      <div class="pop-sep"></div>
+      <div class="pop-label">Arrange</div>
+      <button class="pop-item" data-act="move-top" ${arrangeIndex === 0 ? 'disabled' : ''}>${svgIcon('upload')} Move to top</button>
+      <button class="pop-item" data-act="move-up" ${arrangeIndex === 0 ? 'disabled' : ''}>${svgIcon('up')} Move up</button>
+      <button class="pop-item" data-act="move-down" ${arrangeIndex === state.visible.length - 1 ? 'disabled' : ''}>${svgIcon('down')} Move down</button>
+      <button class="pop-item" data-act="move-bottom" ${arrangeIndex === state.visible.length - 1 ? 'disabled' : ''}>${svgIcon('download')} Move to bottom</button>
+    ` : ''}
     <div class="pop-sep"></div>
     <div class="pop-label">Artwork</div>
     <button class="pop-item" data-act="avatar">${svgIcon('image')} ${account.avatar ? 'Change picture…' : 'Add picture…'}</button>
@@ -743,6 +933,11 @@ function openAccountMenu(name, anchor) {
     ${isRiot ? `<button class="pop-item" data-act="valorant">${svgIcon('spark')} Fetch Valorant card…</button>
     <button class="pop-item" data-act="profile-refresh">${svgIcon('refresh')} Refresh Riot profile…</button>
     ${account.profile ? `<button class="pop-item" data-act="profile">${svgIcon('trophy')} View Riot profile</button>` : ''}` : ''}
+    <div class="pop-sep"></div>
+    <div class="pop-label">Sessions</div>
+    ${isProfile ? '' : `<button class="pop-item" data-act="export-account">${svgIcon('download')} Export this session…</button>
+    <button class="pop-item" data-act="export-platform">${svgIcon('download')} Export all ${esc(state.platform)} sessions…</button>`}
+    <button class="pop-item" data-act="import-sessions">${svgIcon('upload')} Import sessions…</button>
     <div class="pop-sep"></div>
     <button class="pop-item" data-act="copy">${svgIcon('copy')} Copy ${isProfile ? 'profile folder' : 'account ID'}</button>
     <button class="pop-item" data-act="reveal">${svgIcon('folder')} Show folder</button>
@@ -768,6 +963,10 @@ function openAccountMenu(name, anchor) {
     else if (action === 'fav') toggleFavorite(name);
     else if (action === 'notes') openNotesModal(name);
     else if (action === 'rename') openRenameModal(name);
+    else if (action === 'move-top') moveAccount(name, 'top');
+    else if (action === 'move-up') moveAccount(name, 'up');
+    else if (action === 'move-down') moveAccount(name, 'down');
+    else if (action === 'move-bottom') moveAccount(name, 'bottom');
     else if (action === 'copy') copyText(account.id || '');
     else if (action === 'reveal') revealAccount(name);
     else if (action === 'delete') deleteAccount(name);
@@ -778,6 +977,9 @@ function openAccountMenu(name, anchor) {
     else if (action === 'valorant') openValorantModal(name);
     else if (action === 'profile') openProfile(name);
     else if (action === 'profile-refresh') openProfileRefresh(name);
+    else if (action === 'export-account') exportSessions({ platform: state.platform, account: name });
+    else if (action === 'export-platform') exportSessions({ platform: state.platform });
+    else if (action === 'import-sessions') importSessions();
   });
 }
 
@@ -1320,6 +1522,216 @@ async function deleteAccount(name) {
   }
 }
 
+/* -- session packages ----------------------------------------------------- */
+function fileName(path) {
+  return String(path || '').split(/[\\/]/).pop() || path || '';
+}
+
+function formatBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+async function exportSessions(options = {}) {
+  if (sessionPickerBusy) return;
+  sessionPickerBusy = true;
+  try {
+    await exportSessionsNow(options);
+  } finally {
+    sessionPickerBusy = false;
+  }
+}
+
+async function exportSessionsNow(options = {}) {
+  const all = options.all === true;
+  const platform = all ? '' : (options.platform || state.platform);
+  const account = options.account || '';
+  const subject = all
+    ? 'all saved sessions'
+    : account
+      ? `${account} from ${platform}`
+      : `every ${platform} account`;
+  setStatus('Preparing session export…', 'busy');
+  try {
+    const result = await call('session_export', { platform, account });
+    if (!result || result.cancelled) {
+      setStatus('Ready');
+      return;
+    }
+    const count = result.accounts || 0;
+    toast(
+      'success',
+      'Sessions exported',
+      `${count} account${count === 1 ? '' : 's'} saved to ${fileName(result.path)}`
+    );
+    setStatus(`Exported ${subject}`);
+  } catch (error) {
+    toast('error', 'Export failed', error.message);
+    setStatus('Export failed', 'error');
+  }
+}
+
+function importRows(picked) {
+  return (picked.platforms || []).map((platform) => {
+    const accounts = platform.accounts || [];
+    const preview = accounts.slice(0, 3).join(', ');
+    const more = accounts.length > 3 ? ` +${accounts.length - 3} more` : '';
+    const conflicts = platform.conflicts || 0;
+    const conflictNames = platform.conflictNames || [];
+    const conflictPreview = conflictNames.slice(0, 3).join(', ');
+    const conflictMore = conflictNames.length > 3 ? ` +${conflictNames.length - 3} more` : '';
+    const note = !platform.known
+      ? 'Not in this install'
+      : !platform.supported
+        ? 'Browser profiles cannot be imported'
+        : `${platform.count} account${platform.count === 1 ? '' : 's'}${conflicts ? ` · ${conflicts} already saved` : ''}`;
+    return `
+      <div class="import-row ${platform.supported ? '' : 'unavailable'}">
+        <div class="import-row-text">
+          <strong>${esc(platform.name)}</strong>
+          <small>${esc(preview)}${esc(more) || (accounts.length ? '' : 'No accounts')}</small>
+          ${conflicts ? `<small class="import-conflict">Already saved: ${esc(conflictPreview)}${esc(conflictMore)}</small>` : ''}
+        </div>
+        <span class="import-row-note">${esc(note)}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+async function importSessions() {
+  if (sessionPickerBusy) return;
+  sessionPickerBusy = true;
+  try {
+    await openImportPicker();
+  } finally {
+    sessionPickerBusy = false;
+  }
+}
+
+async function checkBackupSchedule(force = false) {
+  if (!force && state.prefs.backupEnabled !== true) return;
+  if (backupCheckRunning) return;
+  backupCheckRunning = true;
+  try {
+    const result = await call(force ? 'backup_now' : 'backup_check');
+    if (result && Number(result.last) > 0) state.prefs.backupLast = Number(result.last);
+    if (result && result.ran) {
+      backupErrorShown = false;
+      if (Number(result.last) > 0) state.prefs.backupLast = Number(result.last);
+      toast(
+        'success',
+        'Session backup saved',
+        `${result.accounts || 0} account${result.accounts === 1 ? '' : 's'} · ${fileName(result.path)}`
+      );
+      if (!$('#settings').hidden && state.settingsTab === 'general') renderSettings();
+    } else if (force && result && result.empty) {
+      toast('info', 'Nothing to back up', 'No saved sessions were found yet.');
+    }
+  } catch (error) {
+    if (force || !backupErrorShown) {
+      backupErrorShown = true;
+      toast('warn', force ? 'Backup failed' : 'Scheduled backup failed', error.message);
+    }
+  } finally {
+    backupCheckRunning = false;
+  }
+}
+
+async function openImportPicker() {
+  setStatus('Choose a session package…', 'busy');
+  let picked;
+  try {
+    picked = await call('session_pick');
+  } catch (error) {
+    toast('error', 'Could not read the session package', error.message);
+    setStatus('Import failed', 'error');
+    return;
+  }
+  if (!picked || picked.cancelled) {
+    setStatus('Ready');
+    return;
+  }
+  if (!picked.accounts) {
+    toast('info', 'No accounts in that package', 'The file is a Nexulon package, but it has no saved sessions.');
+    setStatus('Ready');
+    return;
+  }
+  const unavailable = (picked.platforms || []).filter((platform) => !platform.supported);
+  const conflicts = (picked.platforms || []).reduce((sum, platform) => sum + (platform.conflicts || 0), 0);
+  openModal({
+    icon: 'upload',
+    title: 'Import sessions',
+    subtitle: `${picked.accounts} account${picked.accounts === 1 ? '' : 's'} from ${fileName(picked.path)}`,
+    body: `
+      <div class="notice warn">${svgIcon('alert')} <span>Session packages contain saved logins. Only import a file you trust.</span></div>
+      <div class="import-list">${importRows(picked)}</div>
+      ${unavailable.length
+        ? `<div class="notice quiet">${svgIcon('info')} <span>${unavailable.length} platform${unavailable.length === 1 ? '' : 's'} in this package cannot be imported here.</span></div>`
+        : ''}
+      <label class="check-row">
+        <input type="checkbox" id="import-replace">
+        <span><strong>Replace accounts that already exist</strong><small>Off keeps both: the imported copy gets an “(imported)” suffix.</small></span>
+      </label>
+      ${conflicts ? '<div class="hint" id="import-conflict-note"></div>' : ''}
+      <div class="hint">${formatBytes(picked.bytes)}${picked.createdAt ? ` · exported ${timeAgo(picked.createdAt * 1000)}` : ''}</div>
+    `,
+    onMount: (root) => {
+      const replaceBox = $('#import-replace', root);
+      const note = $('#import-conflict-note', root);
+      if (!replaceBox || !note) return;
+      const update = () => {
+        note.textContent = replaceBox.checked
+          ? `${conflicts} existing account${conflicts === 1 ? '' : 's'} will be replaced. A safety backup is saved to the data folder first.`
+          : `${conflicts} existing account${conflicts === 1 ? ' is' : 's are'} already saved. They stay untouched while the imported copies get an “(imported)” suffix.`;
+      };
+      replaceBox.addEventListener('change', update);
+      update();
+    },
+    confirm: 'Import sessions',
+    onConfirm: async (root) => {
+      const replace = Boolean($('#import-replace', root) && $('#import-replace', root).checked);
+      let result;
+      try {
+        result = await call('session_import', { path: picked.path, replace });
+      } catch (error) {
+        toast('error', 'Import failed', error.message);
+        setStatus('Import failed', 'error');
+        return true;
+      }
+      try {
+        await reloadPlatforms();
+        if (state.platform) await refreshAccounts({ keepStatus: true });
+      } catch (error) {
+        toast('warn', 'Imported, but the roster did not refresh', error.message);
+      }
+      const count = result.accounts || 0;
+      const problems = ((result.errors || []).length) + ((result.skipped || []).length);
+      if (!count) {
+        const first = (result.errors && result.errors[0] && result.errors[0].message)
+          || (result.skipped && result.skipped[0] && result.skipped[0].reason)
+          || 'No accounts could be imported.';
+        toast('error', 'Nothing imported', first);
+        setStatus('Nothing imported', 'error');
+      } else if (problems) {
+        toast(
+          'warn',
+          `Imported ${count} account${count === 1 ? '' : 's'}`,
+          `${problems} package item${problems === 1 ? '' : 's'} could not be imported.`
+        );
+        setStatus(`Imported ${count} account${count === 1 ? '' : 's'}`);
+      } else {
+        toast('success', 'Sessions imported', `${count} account${count === 1 ? '' : 's'} are ready to switch to.`);
+        if (result.backup) toast('info', 'Safety backup saved', fileName(result.backup));
+        setStatus(`Imported ${count} account${count === 1 ? '' : 's'}`);
+      }
+      return true;
+    }
+  });
+}
+
 /* -- settings ------------------------------------------------------------- */
 function openSettings(tab = 'general') {
   state.settingsTab = tab;
@@ -1356,6 +1768,11 @@ function renderSettings() {
   let content = '';
 
   if (tab === 'general') {
+    const backupEnabled = state.prefs.backupEnabled === true;
+    const backupDays = Number(state.prefs.backupIntervalDays) || 7;
+    const backupKeep = Number(state.prefs.backupKeep) || 7;
+    const backupFolder = state.prefs.backupFolder || `${state.dataRoot}\\Backups`;
+    const backupLast = Number(state.prefs.backupLast) || 0;
     content = `
       <div>
         <h3 class="section-title">Switching</h3>
@@ -1370,6 +1787,14 @@ function renderSettings() {
         <h3 class="section-title">Data</h3>
         <div class="section-card">
           <div class="setting-row">
+            <div class="sr-text"><strong>Back up every session</strong><span>Export all saved accounts from every service into one package</span></div>
+            <button class="btn small" data-action="export-all">${svgIcon('download')} Export</button>
+          </div>
+          <div class="setting-row">
+            <div class="sr-text"><strong>Import sessions</strong><span>Restore one account or every account from a Nexulon package</span></div>
+            <button class="btn small" data-action="import-sessions">${svgIcon('upload')} Import</button>
+          </div>
+          <div class="setting-row">
             <div class="sr-text"><strong>Data folder</strong><span class="mono">${esc(state.dataRoot)}</span></div>
             <button class="btn small" data-action="open-data">${svgIcon('folder')} Open</button>
           </div>
@@ -1378,6 +1803,41 @@ function renderSettings() {
             <button class="btn small" data-action="quit">${svgIcon('power')} Quit</button>
           </div>
         </div>
+        <div class="hint" style="margin-top:8px">Session packages contain saved logins. Keep exported files private.</div>
+      </div>
+      <div>
+        <h3 class="section-title">Backups</h3>
+        <div class="section-card">
+          ${toggleRow('Scheduled backups', 'Save every session automatically while Nexulon is running', backupEnabled, 'pref-backup')}
+          ${backupEnabled ? `
+            <div class="setting-row">
+              <div class="sr-text"><strong>Schedule</strong><span>A snapshot is written after launch whenever it is due</span></div>
+              <select class="select" id="backup-days">
+                <option value="1" ${backupDays === 1 ? 'selected' : ''}>Every day</option>
+                <option value="7" ${backupDays === 7 ? 'selected' : ''}>Every week</option>
+                <option value="30" ${backupDays === 30 ? 'selected' : ''}>Every 30 days</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div class="sr-text"><strong>Backup folder</strong><span class="mono" title="${esc(backupFolder)}">${esc(backupFolder)}</span></div>
+              <div style="display:flex;gap:6px;flex:0 0 auto">
+                <button class="btn small" data-action="backup-folder">Choose</button>
+                <button class="btn small ghost" data-action="backup-open">${svgIcon('folder')} Open</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="sr-text"><strong>Keep</strong><span>Older automatic snapshots are removed</span></div>
+              <select class="select" id="backup-keep">
+                ${[3, 5, 7, 14, 30].map((count) => `<option value="${count}" ${backupKeep === count ? 'selected' : ''}>${count} snapshots</option>`).join('')}
+              </select>
+            </div>
+            <div class="setting-row">
+              <div class="sr-text"><strong>Last backup</strong><span>${backupLast ? timeAgo(backupLast * 1000) : 'Not yet'}</span></div>
+              <button class="btn small" data-action="backup-now">${svgIcon('download')} Back up now</button>
+            </div>
+          ` : ''}
+        </div>
+        <div class="hint" style="margin-top:8px">Backups are .nexulon packages with every saved login. Point them at a private folder or a drive you trust.</div>
       </div>
     `;
   } else if (tab === 'appearance') {
@@ -1543,6 +2003,13 @@ function paletteItems() {
     ...(canFreshSignIn()
       ? [[`Sign in to a new account in ${state.platform}`, 'Restart the launcher logged out', 'login', () => openAddModal({ freshSignIn: true })]]
       : []),
+    ['Import sessions…', 'Restore one account or every account from a package', 'upload', importSessions],
+    ['Export every session', 'Back up all saved accounts from every service', 'download', () => exportSessions({ all: true })],
+    ['Back up every session now', 'Write a .nexulon snapshot to the backup folder', 'download', () => checkBackupSchedule(true)],
+    ['Open backup folder', 'Show saved automatic and manual snapshots', 'folder', () => call('backup_open').catch((error) => toast('error', 'Could not open the backup folder', error.message))],
+    ...(state.accounts.length && (state.platformData && state.platformData.mode) !== 'profile'
+      ? [[`Export all ${state.platform} sessions`, 'Save every account for this service', 'download', () => exportSessions({ platform: state.platform })]]
+      : []),
     ['Open data folder', state.dataRoot, 'folder', () => call('open_data').catch((error) => toast('error', 'Could not open folder', error.message))],
     ['Toggle compact cards', state.ui.density === 'compact' ? 'Currently compact' : 'Currently comfortable', 'grid', () => {
       saveUI({ density: state.ui.density === 'compact' ? 'comfortable' : 'compact' });
@@ -1692,12 +2159,17 @@ function openModal(options) {
     }
   });
   $('[data-modal="cancel"]', root).addEventListener('click', closeModal);
-  root.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
+  root.onkeydown = (event) => {
+    // Enter submits text fields, but it must keep its normal meaning for
+    // checkboxes and radio buttons (for example the import replace option).
+    const type = (event.target.type || '').toLowerCase();
+    if (event.key === 'Enter'
+        && event.target.tagName === 'INPUT'
+        && !['checkbox', 'radio', 'button', 'submit'].includes(type)) {
       event.preventDefault();
       ok.click();
     }
-  });
+  };
   syncScrim();
   setTimeout(() => {
     const input = $('#modal-input', root);
@@ -1712,6 +2184,7 @@ function closeModal() {
   const root = $('#modal');
   root.hidden = true;
   root.innerHTML = '';
+  root.onkeydown = null;
   modalConfirm = null;
   syncScrim();
 }
@@ -1785,6 +2258,9 @@ function wire() {
   window.addEventListener('resize', updateRailFades);
 
   $('#roster').addEventListener('click', (event) => {
+    // Some browsers emit a click when a drag finishes; don't let that switch
+    // accounts right after the user rearranged them.
+    if (Date.now() - lastDropAt < 350) return;
     const action = event.target.closest('[data-action]');
     if (action) {
       const name = action.dataset.action;
@@ -1832,6 +2308,69 @@ function wire() {
     if (card) switchAccount(card.dataset.name, card);
   });
 
+  $('#roster').addEventListener('dragstart', (event) => {
+    const card = event.target.closest('.card');
+    if (!card || !accountsCanReorder()
+        || card.getAttribute('draggable') !== 'true'
+        || event.target.closest('button')) {
+      event.preventDefault();
+      return;
+    }
+    draggingAccount = card.dataset.name;
+    dropTarget = null;
+    card.classList.add('dragging');
+    $('#roster').classList.add('is-dragging');
+    try {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', draggingAccount);
+    } catch (ignored) { /* no-op */ }
+    setStatus('Drop to reorder accounts');
+  });
+
+  $('#roster').addEventListener('dragover', (event) => {
+    if (!draggingAccount) return;
+    const card = event.target.closest('.card');
+    if (!card) {
+      clearDropMarks();
+      dropTarget = null;
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    if (card.dataset.name === draggingAccount) {
+      clearDropMarks();
+      dropTarget = null;
+      return;
+    }
+    clearDropMarks();
+    const side = accountDropSide(card, event);
+    card.classList.add(side === 'before' ? 'drop-before' : 'drop-after');
+    dropTarget = { name: card.dataset.name, side };
+  });
+
+  $('#roster').addEventListener('dragleave', (event) => {
+    if (!draggingAccount) return;
+    if (!event.relatedTarget || !$('#roster').contains(event.relatedTarget)) {
+      clearDropMarks();
+      dropTarget = null;
+    }
+  });
+
+  $('#roster').addEventListener('drop', (event) => {
+    if (!draggingAccount) return;
+    event.preventDefault();
+    const dragged = draggingAccount;
+    const target = dropTarget;
+    lastDropAt = Date.now();
+    resetDragState();
+    if (target) reorderAccount(dragged, target.name, target.side);
+  });
+
+  $('#roster').addEventListener('dragend', () => {
+    if (draggingAccount) setStatus('Ready');
+    resetDragState();
+  });
+
   $('#platform-head').addEventListener('click', (event) => {
     const viewBtn = event.target.closest('[data-view]');
     if (viewBtn) {
@@ -1846,6 +2385,8 @@ function wire() {
     if (action.dataset.action === 'signin') openAddModal({ freshSignIn: true });
     if (action.dataset.action === 'detect') detectFolder();
     if (action.dataset.action === 'reload') refreshAccounts();
+    if (action.dataset.action === 'export-platform') exportSessions({ platform: state.platform });
+    if (action.dataset.action === 'import-sessions') importSessions();
   });
 
   $('#search').addEventListener('input', (event) => {
@@ -1928,6 +2469,33 @@ function wire() {
       state.prefs.autoProfile = !(state.prefs.autoProfile !== false);
       call('prefs', { autoProfile: state.prefs.autoProfile }).catch(() => {});
       renderSettings();
+    } else if (name === 'pref-backup') {
+      const next = !(state.prefs.backupEnabled === true);
+      try {
+        await call('prefs', { backupEnabled: next });
+        state.prefs.backupEnabled = next;
+      } catch (error) {
+        toast('error', 'Could not save the backup setting', error.message);
+      }
+      renderSettings();
+      if (state.prefs.backupEnabled) setTimeout(() => checkBackupSchedule(), 500);
+    } else if (name === 'backup-folder') {
+      try {
+        const result = await call('backup_folder_pick');
+        if (result && result.path) {
+          state.prefs.backupFolder = result.path;
+          await call('prefs', { backupFolder: result.path });
+          renderSettings();
+        }
+      } catch (error) {
+        toast('error', 'Could not choose a backup folder', error.message);
+      }
+    } else if (name === 'backup-open') {
+      call('backup_open').catch((error) => toast('error', 'Could not open the backup folder', error.message));
+    } else if (name === 'backup-now') {
+      setStatus('Backing up sessions.', 'busy');
+      await checkBackupSchedule(true);
+      if (!state.busy) setStatus('Ready');
     } else if (name === 'pref-autostart') {
       try {
         const result = await call('autostart', { enabled: !state.autostart });
@@ -1950,6 +2518,10 @@ function wire() {
       renderSettings();
     } else if (name === 'open-data') {
       call('open_data').catch((error) => toast('error', 'Could not open folder', error.message));
+    } else if (name === 'export-all') {
+      await exportSessions({ all: true });
+    } else if (name === 'import-sessions') {
+      await importSessions();
     } else if (name === 'open-log') {
       call('open_log').catch((error) => toast('error', 'Could not open log', error.message));
     } else if (name === 'quit') {
@@ -1961,10 +2533,18 @@ function wire() {
     }
   });
 
-  $('#settings').addEventListener('change', (event) => {
+  $('#settings').addEventListener('change', async (event) => {
     if (event.target.id === 'sort-select') {
       saveUI({ sort: event.target.value });
       renderRoster();
+    } else if (event.target.id === 'backup-days') {
+      state.prefs.backupIntervalDays = Number(event.target.value) || 7;
+      call('prefs', { backupIntervalDays: state.prefs.backupIntervalDays }).catch(() => {});
+      renderSettings();
+    } else if (event.target.id === 'backup-keep') {
+      state.prefs.backupKeep = Number(event.target.value) || 7;
+      call('prefs', { backupKeep: state.prefs.backupKeep }).catch(() => {});
+      renderSettings();
     }
   });
 
@@ -2026,6 +2606,19 @@ function wire() {
       }
       return;
     }
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      $('#settings').hidden &&
+      $('#profile').hidden
+    ) {
+      const account = state.visible[state.selected];
+      if (account && accountsCanReorder()) {
+        event.preventDefault();
+        moveAccount(account.name, event.key === 'ArrowUp' ? 'up' : 'down');
+      }
+      return;
+    }
     if (event.key === 'ArrowRight') {
       event.preventDefault();
       moveSelection(1);
@@ -2057,6 +2650,7 @@ async function boot() {
     // Older builds stored the theme as "nebula"; the Circuit palette replaced
     // it, so migrate the saved value instead of showing no active theme card.
     if (!THEMES.some((entry) => entry.id === state.ui.theme)) state.ui.theme = 'circuit';
+    if (!SORTS.some((entry) => entry.id === state.ui.sort)) state.ui.sort = 'recent';
     state.autostart = Boolean(data.autostart);
     state.version = data.version || '';
     state.dataRoot = data.dataRoot || '';
@@ -2083,6 +2677,8 @@ async function boot() {
     }
     updateStatusMeta();
     scheduleStartupCheck();
+    setTimeout(() => checkBackupSchedule(), 6000);
+    setInterval(() => checkBackupSchedule(), 60 * 60 * 1000);
   } catch (error) {
     setStatus('Could not start', 'error');
     $('#roster').innerHTML = `

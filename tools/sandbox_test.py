@@ -1,8 +1,8 @@
 """End-to-end sandbox test for the switching engine.
 
 Runs a built binary against a throwaway data directory so no real launcher
-login is ever touched. Exercises add -> switch -> rename -> notes ->
-delete (to trash) -> restore.
+login is ever touched. Exercises add -> switch -> rename -> notes -> reorder ->
+export/import -> delete (to trash) -> restore.
 
 Set NEXULON_EXE to test a specific build; it defaults to the debug binary.
 """
@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +32,13 @@ def write(path: Path, text: str) -> None:
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def write_package(path: Path, manifest: dict, files: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr("nexulon.json", json.dumps(manifest))
+        for name, data in files.items():
+            archive.writestr(name, data)
 
 
 def run(method: str, params: dict | None = None) -> dict:
@@ -155,6 +163,132 @@ def main() -> None:
     expect("cover cleared", cleared[0]["cover"], None)
     expect("avatar kept", bool(cleared[0]["avatar"]), True)
 
+    # --- custom order ----------------------------------------------------
+    run("reorder", {"platform": "TestApp", "names": ["Third", "Renamed"]})
+    ordered = [a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"]]
+    expect("custom order", ordered, ["Third", "Renamed"])
+    run("reorder", {"platform": "TestApp", "names": ["Renamed", "Third"]})
+    ordered = [a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"]]
+    expect("custom order restored", ordered, ["Renamed", "Third"])
+
+    # Renaming must keep the custom slot instead of dropping the account last.
+    run("rename", {"platform": "TestApp", "account": "Renamed", "new_name": "Renamed Slot"})
+    ordered = [a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"]]
+    expect("rename keeps custom slot", ordered, ["Renamed Slot", "Third"])
+    run("rename", {"platform": "TestApp", "account": "Renamed Slot", "new_name": "Renamed"})
+
+    # --- session packages ------------------------------------------------
+    single_package = SANDBOX / "third.nexulon"
+    exported = run(
+        "session_export",
+        {"platform": "TestApp", "account": "Third", "path": str(single_package)},
+    )
+    expect("single export scope", exported["scope"], "account")
+    expect("single export accounts", exported["accounts"], 1)
+    expect("single package exists", single_package.is_file(), True)
+    with zipfile.ZipFile(single_package) as archive:
+        expect("package is a valid ZIP", archive.testzip(), None)
+        expect("package has a manifest", "nexulon.json" in archive.namelist(), True)
+
+    inspected = run("session_inspect", {"path": str(single_package)})
+    expect("inspect single account", inspected["accounts"], 1)
+    expect("inspect platform", inspected["platforms"][0]["name"], "TestApp")
+
+    imported = run("session_import", {"path": str(single_package), "replace": False})
+    expect("single import count", imported["accounts"], 1)
+    expect("single import renamed", imported["imported"][0]["account"], "Third (imported)")
+    imported_accounts = run("accounts", {"platform": "TestApp"})["accounts"]
+    imported_third = [a for a in imported_accounts if a["name"] == "Third (imported)"][0]
+    expect("single import carried avatar", bool(imported_third["avatar"]), True)
+    run("delete", {"platform": "TestApp", "account": "Third (imported)"})
+
+    platform_package = SANDBOX / "platform.nexulon"
+    exported = run(
+        "session_export",
+        {"platform": "TestApp", "path": str(platform_package)},
+    )
+    expect("platform export scope", exported["scope"], "platform")
+    expect("platform export accounts", exported["accounts"], 2)
+    inspected = run("session_inspect", {"path": str(platform_package)})
+    expect("inspect platform accounts", sorted(inspected["platforms"][0]["accounts"]), ["Renamed", "Third"])
+    expect("inspect reports conflicts", inspected["platforms"][0]["conflicts"], 2)
+    expect(
+        "inspect names existing accounts",
+        sorted(inspected["platforms"][0]["conflictNames"]),
+        ["Renamed", "Third"],
+    )
+
+    imported = run("session_import", {"path": str(platform_package), "replace": True})
+    expect("replace import count", imported["accounts"], 2)
+    expect("replace saved a safety backup", Path(imported["backup"]).is_file(), True)
+    safety = run("session_inspect", {"path": imported["backup"]})
+    expect("safety backup scope", safety["scope"], "safety")
+    expect("safety backup accounts", safety["accounts"], 2)
+    replaced = run("accounts", {"platform": "TestApp"})["accounts"]
+    expect("replace kept custom order", [a["name"] for a in replaced], ["Renamed", "Third"])
+    expect("replace kept both accounts", sorted(a["name"] for a in replaced), ["Renamed", "Third"])
+    expect("replace restored notes", [a["notes"] for a in replaced if a["name"] == "Renamed"][0], "hello")
+    expect("replace restored avatar", bool([a for a in replaced if a["name"] == "Third"][0]["avatar"]), True)
+
+    # A damaged package must not replace (and lose) the existing account.
+    damaged = SANDBOX / "damaged.nexulon"
+    write_package(
+        damaged,
+        {
+            "format": "nexulon-sessions",
+            "version": 1,
+            "createdAt": 0,
+            "scope": "account",
+            "platforms": [
+                {
+                    "name": "TestApp",
+                    "accounts": [
+                        {"name": "Renamed", "id": "IDTEST01", "notes": "damaged", "artwork": {}}
+                    ],
+                }
+            ],
+        },
+        {"files/0/0/login.dat": b"BROKEN-SESSION"},
+    )
+    raw = bytearray(damaged.read_bytes())
+    index = raw.find(b"BROKEN-SESSION")
+    if index < 0:
+        raise SystemExit("damaged package fixture was not written")
+    raw[index] ^= 0xFF
+    damaged.write_bytes(raw)
+    result = run("session_import", {"path": str(damaged), "replace": True})
+    expect("damaged import count", result["accounts"], 0)
+    expect("damaged import reported", len(result["errors"]) >= 1, True)
+    after = run("accounts", {"platform": "TestApp"})["accounts"]
+    expect("damaged import kept account", sorted(a["name"] for a in after), ["Renamed", "Third"])
+    expect("damaged import kept notes", [a["notes"] for a in after if a["name"] == "Renamed"][0], "hello")
+
+    # Invalid or hidden names are skipped instead of creating invisible folders.
+    bad_name = SANDBOX / "badname.nexulon"
+    write_package(
+        bad_name,
+        {
+            "format": "nexulon-sessions",
+            "version": 1,
+            "createdAt": 0,
+            "scope": "account",
+            "platforms": [
+                {
+                    "name": "TestApp",
+                    "accounts": [
+                        {"name": ".hidden", "id": "BADID", "notes": "", "artwork": {}}
+                    ],
+                }
+            ],
+        },
+        {"files/0/0/login.dat": b"BAD"},
+    )
+    result = run("session_import", {"path": str(bad_name), "replace": False})
+    expect("invalid name import count", result["accounts"], 0)
+    expect("invalid name skipped", len(result["skipped"]), 1)
+    expect("invalid name reason", "not valid" in result["skipped"][0]["reason"], True)
+    expect("invalid name not created", (DATA / "LoginCache/TestApp/.hidden").exists(), False)
+
     # --- delete to trash, then restore -----------------------------------
     trashed = run("delete", {"platform": "TestApp", "account": "Renamed"})
     expect("delete returns a trash token", bool(trashed.get("trash")), True)
@@ -167,13 +301,106 @@ def main() -> None:
     expect("remaining accounts", [a["name"] for a in remaining], ["Third"])
 
     run("restore", {"platform": "TestApp", "account": "Renamed", "trash": trashed["trash"]})
-    restored = sorted(a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"])
+    restored_list = [a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"]]
+    expect("restore keeps custom slot", restored_list, ["Renamed", "Third"])
+    restored = sorted(restored_list)
     expect("restored accounts", restored, ["Renamed", "Third"])
     expect(
         "restored id mapping",
         [a["id"] for a in run("accounts", {"platform": "TestApp"})["accounts"] if a["name"] == "Renamed"][0],
         "IDTEST01",
     )
+
+    # A package with two names that collide on Windows must keep both, even in
+    # replace mode, instead of letting the second overwrite the first.
+    dupes = SANDBOX / "dupes.nexulon"
+    write_package(
+        dupes,
+        {
+            "format": "nexulon-sessions",
+            "version": 1,
+            "createdAt": 0,
+            "scope": "account",
+            "platforms": [
+                {
+                    "name": "TestApp",
+                    "accounts": [
+                        {"name": "Dupe", "id": "", "notes": "", "artwork": {}},
+                        {"name": "dupe", "id": "", "notes": "", "artwork": {}},
+                    ],
+                }
+            ],
+        },
+        {
+            "files/0/0/login.dat": b"DUPE-ONE",
+            "files/0/1/login.dat": b"DUPE-TWO",
+        },
+    )
+    result = run("session_import", {"path": str(dupes), "replace": True})
+    expect("duplicate import count", result["accounts"], 2)
+    dupe_names = sorted(a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"])
+    expect("duplicate import kept both", dupe_names, ["Dupe", "Renamed", "Third", "dupe (imported)"])
+    for name in ("Dupe", "dupe (imported)"):
+        run("delete", {"platform": "TestApp", "account": name})
+
+    # Replacing several accounts must preserve their live roster positions even
+    # when the package lists them in a different order. The old slot lookup
+    # restored them in package order and could shuffle the untouched tail.
+    for extra in ("Alpha", "Omega"):
+        write(DATA / "LoginCache/TestApp" / extra / "login.dat", extra)
+    run("reorder", {"platform": "TestApp", "names": ["Renamed", "Third", "Alpha", "Omega"]})
+    reverse = SANDBOX / "reverse.nexulon"
+    write_package(
+        reverse,
+        {
+            "format": "nexulon-sessions",
+            "version": 1,
+            "createdAt": 0,
+            "scope": "account",
+            "platforms": [
+                {
+                    "name": "TestApp",
+                    "accounts": [
+                        {"name": "Alpha", "id": "", "notes": "", "artwork": {}},
+                        {"name": "Third", "id": "", "notes": "", "artwork": {}},
+                    ],
+                }
+            ],
+        },
+        {
+            "files/0/0/login.dat": b"ALPHA",
+            "files/0/1/login.dat": b"THIRD",
+        },
+    )
+    result = run("session_import", {"path": str(reverse), "replace": True})
+    expect("reverse replace count", result["accounts"], 2)
+    expect(
+        "reverse replace kept slots",
+        [a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"]],
+        ["Renamed", "Third", "Alpha", "Omega"],
+    )
+    for extra in ("Alpha", "Omega"):
+        run("delete", {"platform": "TestApp", "account": extra})
+
+    # --- scheduled backups ----------------------------------------------
+    backup_dir = SANDBOX / "scheduled"
+    run(
+        "prefs",
+        {
+            "backupEnabled": True,
+            "backupFolder": str(backup_dir),
+            "backupIntervalDays": 1,
+            "backupKeep": 3,
+        },
+    )
+    manual = run("backup_now")
+    expect("manual backup ran", manual["ran"], True)
+    expect("manual backup accounts", manual["accounts"], 2)
+    expect("manual backup exists", Path(manual["path"]).is_file(), True)
+    expect("manual backup named", len(sorted(backup_dir.glob("Nexulon backup *.nexulon"))), 1)
+    checked = run("backup_check")
+    expect("backup not due again", checked["ran"], False)
+    expect("backup remembers last run", checked["last"] > 0, True)
 
     # --- inventory -------------------------------------------------------
     boot = run("bootstrap")

@@ -322,6 +322,12 @@ impl Book {
             .collect()
     }
 
+    /// Every definition in `Platforms.json`, including services that are not
+    /// enabled in the rail. Full session backups need the disabled ones too.
+    pub fn all(&self) -> Vec<&Platform> {
+        self.platforms.iter().collect()
+    }
+
     pub fn is_installed(&self, platform: &Platform) -> bool {
         let exe = platform.exe_path();
         !exe.is_empty() && Path::new(&exe).is_file()

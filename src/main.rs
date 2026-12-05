@@ -20,6 +20,7 @@ mod localmeta;
 mod platforms;
 mod profile;
 mod riot;
+mod session;
 
 use std::sync::Mutex;
 

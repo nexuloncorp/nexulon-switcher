@@ -388,7 +388,7 @@ pub fn write_ids(platform: &Platform, ids: &Map<String, Value>) {
     let _ = fs::write(path, text);
 }
 
-fn read_order(platform: &Platform) -> Vec<String> {
+pub fn read_order(platform: &Platform) -> Vec<String> {
     fs::read_to_string(order_path(platform))
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
@@ -829,6 +829,7 @@ pub fn clean_name(name: &str) -> String {
     for ch in name.trim().chars() {
         match ch {
             '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => cleaned.push('-'),
+            ch if ch.is_control() => cleaned.push('-'),
             _ => cleaned.push(ch),
         }
     }
@@ -838,6 +839,43 @@ pub fn clean_name(name: &str) -> String {
     } else {
         cleaned
     }
+}
+
+/// True when Windows would treat the name as a DOS device instead of an
+/// ordinary file or folder. `CON.txt` is just as reserved as `CON`.
+pub fn is_reserved_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches([' ', '.'])
+        .to_ascii_uppercase();
+    if matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) {
+        return true;
+    }
+    let mut chars = stem.chars();
+    let prefix: String = chars.by_ref().take(3).collect();
+    if prefix != "COM" && prefix != "LPT" {
+        return false;
+    }
+    // Only the single digits 1-9 are devices. Windows allows COM10, so do not
+    // reject it just because it starts with a digit.
+    matches!(
+        chars.collect::<String>().as_str(),
+        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+    )
+}
+
+/// Names that can safely become a session folder and show up in the roster.
+pub fn account_name_ok(name: &str) -> bool {
+    !name.is_empty()
+        && name.chars().count() <= 96
+        && !name.starts_with('.')
+        && !config::is_non_account(name)
+        && !is_reserved_name(name)
 }
 
 // ---------------------------------------------------------------------------
@@ -1233,6 +1271,12 @@ pub fn add_current(platform: &Platform, name: &str) -> Res<String> {
         ));
     }
     let name = clean_name(name);
+    if !account_name_ok(&name) {
+        return Err(
+            "Choose a different account name: names cannot start with a dot, use a reserved Windows name, or be longer than 96 characters."
+                .into(),
+        );
+    }
     let target = account_dir(platform, &name);
     if target.exists() {
         return Err(format!("An account named {name:?} already exists."));
@@ -1358,6 +1402,8 @@ pub fn delete_account(platform: &Platform, name: &str) -> Res<String> {
     }
 
     let uid = account_id(platform, name);
+    let mut order = read_order(platform);
+    let slot = order.iter().position(|entry| entry == name);
 
     // Move the session into a hidden trash folder instead of erasing it. The
     // interface offers an Undo action, and a stray click can never destroy a
@@ -1379,7 +1425,7 @@ pub fn delete_account(platform: &Platform, name: &str) -> Res<String> {
 
     // Platforms differ in which file holds the account id, so capture it now
     // instead of guessing on restore.
-    let meta = json!({ "name": name, "id": uid });
+    let meta = json!({ "name": name, "id": uid, "slot": slot });
     let _ = fs::write(
         entry.join(TRASH_META),
         serde_json::to_string(&meta).unwrap_or_default(),
@@ -1390,10 +1436,7 @@ pub fn delete_account(platform: &Platform, name: &str) -> Res<String> {
         ids.remove(&uid);
         write_ids(platform, &ids);
     }
-    let order: Vec<String> = read_order(platform)
-        .into_iter()
-        .filter(|entry| entry != name)
-        .collect();
+    order.retain(|entry| entry != name);
     write_order(platform, &order);
     log(&format!("trashed {}/{} -> {}", platform.name, name, token));
     Ok(token)
@@ -1421,6 +1464,17 @@ pub fn restore_account(platform: &Platform, token: &str, name: &str) -> Res<()> 
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
+    let saved_name = meta
+        .as_ref()
+        .and_then(|value| value.get("name"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let saved_slot = meta
+        .as_ref()
+        .and_then(|value| value.get("slot"))
+        .and_then(Value::as_u64)
+        .map(|slot| slot as usize);
 
     fs::rename(&source, &target).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(target.join(TRASH_META));
@@ -1435,6 +1489,16 @@ pub fn restore_account(platform: &Platform, token: &str, name: &str) -> Res<()> 
         ids.insert(uid, json!(name));
         write_ids(platform, &ids);
     }
+    // Undo should put the account back where it was in a custom order instead
+    // of silently moving it to the end.
+    if saved_name == name
+        && let Some(slot) = saved_slot
+    {
+        let mut order = read_order(platform);
+        order.retain(|entry| entry != name);
+        order.insert(slot.min(order.len()), name.to_string());
+        write_order(platform, &order);
+    }
     log(&format!("restored {}/{}", platform.name, name));
     Ok(())
 }
@@ -1444,21 +1508,53 @@ pub fn rename_account(platform: &Platform, name: &str, new_name: &str) -> Res<St
         return Err("Profile names come from the app itself and cannot be renamed here.".into());
     }
     let new_name = clean_name(new_name);
+    if !account_name_ok(&new_name) {
+        return Err(
+            "Choose a different account name: names cannot start with a dot, use a reserved Windows name, or be longer than 96 characters."
+                .into(),
+        );
+    }
     let folder = account_dir(platform, name);
     let target = account_dir(platform, &new_name);
     if !folder.is_dir() {
         return Err(format!("Account folder not found: {}", folder.display()));
     }
-    if target.exists() {
+    if new_name == name {
+        return Ok(name.to_string());
+    }
+    // Windows uses a case-insensitive filesystem, so changing only the letter
+    // case needs a temporary folder; otherwise `target.exists()` rejects the
+    // rename even though it is the same account.
+    let case_only = new_name != name && target.exists() && new_name.to_lowercase() == name.to_lowercase();
+    if target.exists() && !case_only {
         return Err(format!("An account named {new_name:?} already exists."));
     }
     // Read the id before the rename: the ids.json lookup keys off the old name.
     let uid = account_id(platform, name);
-    fs::rename(&folder, &target).map_err(|e| e.to_string())?;
+    if case_only {
+        let temporary = account_dir(platform, &format!(".rename-{}", std::process::id()));
+        if temporary.exists() {
+            return Err("Another rename is still in progress. Try again.".into());
+        }
+        fs::rename(&folder, &temporary).map_err(|e| e.to_string())?;
+        if let Err(error) = fs::rename(&temporary, &target) {
+            let _ = fs::rename(&temporary, &folder);
+            return Err(error.to_string());
+        }
+    } else {
+        fs::rename(&folder, &target).map_err(|e| e.to_string())?;
+    }
     if !uid.is_empty() {
         let mut ids = read_ids(platform);
         ids.insert(uid, json!(new_name));
         write_ids(platform, &ids);
+    }
+    // Keep the account in its custom-order slot instead of dropping it to the
+    // end because the saved order still names the old folder.
+    let mut order = read_order(platform);
+    if let Some(slot) = order.iter().position(|entry| entry == name) {
+        order[slot] = new_name.clone();
+        write_order(platform, &order);
     }
 
     // Pictures travel with the account: re-key both the index and the files.

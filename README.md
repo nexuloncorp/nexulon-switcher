@@ -39,6 +39,11 @@ account to sign in** — in one small, fast app with its own look.
   panel; no build date or version string in the chrome.
 - Deleting an account is immediate: the saved session moves to a recoverable
   `.trash` folder, so a mistake can still be restored from disk.
+- **Drag an account card** to arrange the roster; the layout is saved as
+  **Custom order** and restored on the next launch.
+- **Export** one account, every account of a service, or every saved session
+  into a single `.nexulon` package; **Import** merges a package back, keeping
+  both copies or replacing the matching accounts.
 
 ## Screenshots
 
@@ -96,16 +101,24 @@ Double-click `Nexulon Switcher Setup.msi` and approve the UAC prompt.
 - **Grid / Tiles / Details** in the platform header switches how the roster is
   laid out. Tiles fit more accounts on screen and Details turns each card into
   a compact row; the choice is remembered across launches.
+- **Drag an account card** onto another to choose where it lands, or use
+  **Move to top / Move up / Move down / Move to bottom** in the card menu. The
+  roster switches to **Custom order**, and that arrangement is kept for the
+  next launch; drag is disabled while searching and on browser-profile
+  platforms.
 - The card face shows the name, local name and badges only. The **account ID**
   is kept out of the way in the `⋯` menu header, with **Copy account ID** below
-  it. The same menu opens **Rename / Notes / Open folder / Delete**, plus the
-  **Artwork** group: *Add or change picture*, *Add or change cover*, and the
-  matching remove actions.
+  it. The same menu opens **Export this session…**, **Import sessions…**,
+  **Rename / Notes / Open folder / Delete**, plus the **Artwork** group:
+  *Add or change picture*, *Add or change cover*, and the matching remove
+  actions.
 - **Add account** captures whatever is signed in right now; **Detect folder**
-  finds the launcher installation.
+  finds the launcher installation. **Import** and **Export** in the platform
+  header handle the whole service.
 - The gear opens settings: **General** (launch after switch, clear old login,
-  start with Windows), **Look** (theme, accent, density, motion), **Platforms**
-  (services grouped by category, with launcher folders), and **About**.
+  start with Windows, session backup/import and scheduled backups), **Look**
+  (theme, accent, density, motion, default order), **Platforms** (services
+  grouped by category, with launcher folders), and **About**.
 
 ### Artwork
 
@@ -117,6 +130,45 @@ Every card keeps a small avatar circle: if you have not chosen a picture, the
 cover art is cropped into the circle instead of leaving an empty slot or
 dropping initials onto a banner. Fetching a Valorant card also saves the card's
 square icon as the avatar, which then takes over the circle.
+
+### Session packages
+
+**Export** saves saved sessions as a `.nexulon` package — an uncompressed ZIP
+with a `nexulon.json` manifest and the account folders under `files/`. Each
+account carries its ID, notes and avatar/cover, so a package can be restored on
+another PC without copying the whole data folder.
+
+- **Export this session…** in an account's `⋯` menu saves one account.
+- **Export** in the platform header, or **Export all … sessions** in the menu,
+  saves every account for that service.
+- **Export every session** in Settings → General, or the command palette,
+  saves every copy-mode service into one package.
+- **Import sessions…** previews the package's platforms and accounts, and
+  counts the names that already exist, then adds them. An existing name gets an
+  **“(imported)”** suffix; tick **Replace accounts that already exist** to
+  overwrite the matching accounts instead. A Replace import first saves a
+  **Before import …** safety package in the data folder's `Backups` folder.
+- Exports are read back and checked for integrity before a new file replaces an
+  older package, so a truncated archive is never reported as saved.
+- Browser profiles are not copied, so profile-mode services are left out of
+  exports and skipped on import. Services that are not in this install are
+  skipped too. The rest of a full package still imports.
+- Packages contain saved logins. Treat them like passwords and delete them when
+  they are no longer needed.
+
+### Backups
+
+Settings → General → **Backups** can save every session automatically. Turn
+**Scheduled backups** on, then choose daily, weekly or 30-day snapshots, a
+folder (the app's `Backups` folder by default) and how many snapshots to keep.
+A due backup runs shortly after launch and is checked at most once an hour
+while the app is open. **Back up now** writes one immediately and **Open**
+shows the folder.
+
+Automatic snapshots are ordinary `.nexulon` packages, so they import like any
+other backup. Pruning only removes files this feature created, never a package
+you exported by hand. They contain saved logins — point them at a private
+folder or a drive you trust.
 
 ### Profile-mode platforms
 
@@ -228,6 +280,7 @@ refresh rotates the Riot sign-in once instead of once per field.
 | `Ctrl+F` or `/` | Focus the search box |
 | `Ctrl+1` … `Ctrl+9` | Jump to platform 1–9 |
 | `←` `→` `↑` `↓` | Move across the roster |
+| `Ctrl+↑` / `Ctrl+↓` | Move the selected account up or down in Custom order |
 | `Enter` | Sign in to the selected account |
 | `Esc` | Clear search, close a menu, or close settings |
 
@@ -247,7 +300,10 @@ second dark strip above the app and no repeated wordmark.
 | --- | --- |
 | Command palette | `Ctrl+K` fuzzy search across accounts, platforms and actions |
 | Pinned favourites | Pin accounts so they sit above the rest of the roster |
-| Sort modes | Recent first, Name A–Z, Name Z–A, Most used |
+| Sort modes | Recent first, Name A–Z, Name Z–A, Most used, Custom order |
+| Drag to reorder | Drag cards, use the **Arrange** menu, or press `Ctrl+↑`/`Ctrl+↓`; the custom arrangement is saved per launch |
+| Session packages | Export one account, one service or every session to a `.nexulon` package; verified on write, conflict preview and pre-replace safety backup on import |
+| Scheduled backups | Daily, weekly or 30-day `.nexulon` snapshots with folder choice and retention, from Settings → General |
 | Live search | Filters names, account IDs and notes as you type |
 | Per-account notes | Free-text notes stored with the saved session |
 | Per-account artwork | Avatar and wide cover image for every account, chosen from the card menu |
@@ -277,6 +333,8 @@ Everything the app owns lives in one folder:
 | Path | Contents |
 | --- | --- |
 | `%APPDATA%\Nexulon Switcher\LoginCache` | saved logins |
+| `%APPDATA%\Nexulon Switcher\LoginCache\<Platform>\order.json` | custom card order for **Custom order** |
+| `%APPDATA%\Nexulon Switcher\Backups` | scheduled and pre-import `.nexulon` snapshots (default folder) |
 | `%APPDATA%\Nexulon Switcher\LoginCache\<Platform>\.trash` | deleted sessions awaiting Undo |
 | `%APPDATA%\Nexulon Switcher\Artwork\<Platform>` | per-account avatars and covers, with an `index.json` |
 | `%APPDATA%\Nexulon Switcher\Profiles\<Platform>\index.json` | cached Riot rank, level, title, card and sprays per account |
@@ -354,11 +412,12 @@ Installer artwork can be regenerated with `python tools\make_installer_art.py`.
 | `src/riot.rs` | opt-in Valorant card fetch: token exchange, write-back, region, loadout, art |
 | `src/profile.rs` | cached Riot rank/peak/level/title/sprays, catalog and rank-icon cache |
 | `src/localmeta.rs` | Steam/Chrome/Firefox/Claude names and pictures from local files |
-| `src/dialog.rs` | native `GetOpenFileNameW` image picker |
+| `src/session.rs` | `.nexulon` session packages: store-only ZIP writer/reader, manifest, export and collision-safe import |
+| `src/dialog.rs` | native Windows image, package-open, package-save and folder dialogs |
 | `src/assets.rs` | embedded platform SVGs, returned raw and tinted by CSS |
 | `web/index.html` | app shell and overlays |
 | `web/style.css` | theme tokens, layout, card covers, drawers, responsive rules |
-| `web/app.js` | UI state, IPC, palette, settings, artwork, Valorant dialog, toasts |
+| `web/app.js` | UI state, IPC, palette, settings, artwork, drag ordering, session dialogs, toasts |
 | `.github/` | issue forms, contribution guide and the Windows build workflow |
 | `assets/platforms/` | bundled platform SVGs |
 | `data/Platforms.default.json` | bundled platform pack (45 services, grouped by category) |
@@ -380,8 +439,11 @@ target\debug\nexulon-switcher.exe --dump switch '{"platform":"Riot Games","accou
 target\debug\nexulon-switcher.exe --dump valorant_status
 target\debug\nexulon-switcher.exe --dump riot_profile '{"platform":"Riot Games","account":"Name"}'
 target\debug\nexulon-switcher.exe --dump artwork_set '{"platform":"Steam","account":"Name","kind":"cover","path":"D:/art.png"}'
+target\debug\nexulon-switcher.exe --dump session_export '{"platform":"Steam","account":"Name","path":"D:/Name.nexulon"}'
+target\debug\nexulon-switcher.exe --dump session_inspect '{"path":"D:/Name.nexulon"}'
+target\debug\nexulon-switcher.exe --dump session_import '{"path":"D:/Name.nexulon","replace":false}'
 
-# Full add/switch/rename/notes/artwork/delete/restore round trip in a sandbox
+# Full add/switch/rename/notes/reorder/export/import/delete/restore round trip in a sandbox
 # (it drives the app through --dump, so point it at the debug build)
 $env:NEXULON_EXE = "target\debug\nexulon-switcher.exe"
 python tools\sandbox_test.py
@@ -406,9 +468,16 @@ Never point `--dump switch` at real data unless you intend to switch.
   as `LastAccount`.
 - The two switches in settings are persisted app-wide, not per platform.
 - Rename/notes/delete operate on the saved logins in the Nexulon data folder.
+- Dragging cards, the card menu's **Arrange** actions and `Ctrl+↑`/`Ctrl+↓`
+  persist the complete order in `order.json` and select **Custom order**. The
+  other sort modes still put the signed-in account and pinned favourites first;
+  Custom order uses the arrangement exactly as saved.
 - Delete never erases: the session folder is renamed into
   `LoginCache\<Platform>\.trash\<name>.<unix>`. Only an explicit trash purge
   would remove it, and the app does not offer one.
+- Session packages are uncompressed ZIP files with a JSON manifest. Import only
+  accepts relative paths inside each account folder, verifies every file's CRC,
+  and never overwrites an account unless **Replace** is selected.
 - Launcher folders can be typed in or found with **Detect**; paths support the
   usual `%AppData%`, `%LocalAppData%`, `%ProgramFiles%` variables.
 - A `%Platform_Folder%` path falls back to the folder of the configured exe, so

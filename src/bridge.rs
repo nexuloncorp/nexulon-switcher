@@ -59,6 +59,11 @@ fn load_prefs() -> Map<String, Value> {
     // Stored values are only copied over keys that already exist here, so every
     // saved preference needs its default listed or it silently resets at boot.
     prefs.insert("autoProfile".into(), json!(true));
+    prefs.insert("backupEnabled".into(), json!(false));
+    prefs.insert("backupIntervalDays".into(), json!(7));
+    prefs.insert("backupFolder".into(), json!(""));
+    prefs.insert("backupKeep".into(), json!(7));
+    prefs.insert("backupLast".into(), json!(0));
     prefs.insert("ui".into(), json!({}));
     if let Ok(text) = std::fs::read_to_string(prefs_path()) {
         if let Ok(Value::Object(stored)) = serde_json::from_str::<Value>(&text) {
@@ -74,8 +79,21 @@ fn load_prefs() -> Map<String, Value> {
 
 fn set_prefs(params: &Value) -> Result<Value, String> {
     let mut prefs = load_prefs();
-    for key in ["clearOldLogin", "startLauncher", "autoProfile"] {
+    for key in [
+        "clearOldLogin",
+        "startLauncher",
+        "autoProfile",
+        "backupEnabled",
+    ] {
         if let Some(value) = params.get(key).and_then(Value::as_bool) {
+            prefs.insert(key.into(), json!(value));
+        }
+    }
+    if let Some(value) = params.get("backupFolder").and_then(Value::as_str) {
+        prefs.insert("backupFolder".into(), json!(value.trim()));
+    }
+    for key in ["backupIntervalDays", "backupKeep"] {
+        if let Some(value) = params.get(key).and_then(Value::as_u64) {
             prefs.insert(key.into(), json!(value));
         }
     }
@@ -90,16 +108,213 @@ fn set_prefs(params: &Value) -> Result<Value, String> {
             }
         }
     }
+    store_prefs(&prefs)?;
+    Ok(Value::Object(prefs))
+}
+
+fn store_prefs(prefs: &Map<String, Value>) -> Result<(), String> {
     let dir = config::settings_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let text = serde_json::to_string_pretty(&Value::Object(prefs.clone()))
         .map_err(|e| e.to_string())?;
-    std::fs::write(prefs_path(), text).map_err(|e| e.to_string())?;
-    Ok(Value::Object(prefs))
+    std::fs::write(prefs_path(), text).map_err(|e| e.to_string())
 }
 
 fn prefs_payload() -> Value {
     Value::Object(load_prefs())
+}
+
+// ---------------------------------------------------------------------------
+// scheduled session backups
+// ---------------------------------------------------------------------------
+#[repr(C)]
+struct LocalTime {
+    year: u16,
+    month: u16,
+    weekday: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    milliseconds: u16,
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetLocalTime(time: *mut LocalTime);
+}
+
+fn backup_stamp() -> String {
+    let mut time = LocalTime {
+        year: 0,
+        month: 0,
+        weekday: 0,
+        day: 0,
+        hour: 0,
+        minute: 0,
+        second: 0,
+        milliseconds: 0,
+    };
+    unsafe { GetLocalTime(&mut time) };
+    format!(
+        "{:04}-{:02}-{:02} {:02}-{:02}-{:02}",
+        time.year, time.month, time.day, time.hour, time.minute, time.second
+    )
+}
+
+fn now_seconds() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+fn backup_folder(prefs: &Map<String, Value>) -> std::path::PathBuf {
+    let custom = prefs
+        .get("backupFolder")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim();
+    if custom.is_empty() {
+        config::data_root().join("Backups")
+    } else {
+        std::path::PathBuf::from(custom)
+    }
+}
+
+fn backup_interval_days(prefs: &Map<String, Value>) -> u64 {
+    prefs
+        .get("backupIntervalDays")
+        .and_then(Value::as_u64)
+        .unwrap_or(7)
+        .clamp(1, 365)
+}
+
+fn backup_keep(prefs: &Map<String, Value>) -> usize {
+    prefs
+        .get("backupKeep")
+        .and_then(Value::as_u64)
+        .unwrap_or(7)
+        .clamp(1, 100) as usize
+}
+
+/// Delete the oldest automatic snapshots, leaving the newest `keep` files.
+/// Only files this feature created are touched.
+fn prune_backups(folder: &Path, keep: usize) -> usize {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return 0;
+    };
+    let mut files: Vec<std::path::PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .map(|name| {
+                    let name = name.to_string_lossy();
+                    name.starts_with("Nexulon backup ") && name.ends_with(".nexulon")
+                })
+                .unwrap_or(false)
+        })
+        .collect();
+    files.sort_by_key(|path| {
+        path.metadata()
+            .and_then(|meta| meta.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+    });
+    let mut removed = 0;
+    while files.len() > keep {
+        if std::fs::remove_file(files.remove(0)).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}
+
+fn backup_run(force: bool) -> Result<Value, String> {
+    let mut prefs = load_prefs();
+    let enabled = prefs
+        .get("backupEnabled")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let interval = backup_interval_days(&prefs);
+    let last = prefs
+        .get("backupLast")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let now = now_seconds();
+    let next = last.saturating_add(interval * 86_400);
+    if !force && (!enabled || now < next) {
+        return Ok(json!({
+            "ran": false,
+            "enabled": enabled,
+            "last": last,
+            "next": next,
+            "intervalDays": interval,
+        }));
+    }
+
+    let folder = backup_folder(&prefs);
+    std::fs::create_dir_all(&folder).map_err(|error| {
+        format!(
+            "Could not create the backup folder {}: {error}",
+            folder.display()
+        )
+    })?;
+    let stem = format!("Nexulon backup {}", backup_stamp());
+    let mut target = folder.join(format!("{stem}.nexulon"));
+    let mut number = 2;
+    while target.exists() {
+        target = folder.join(format!("{stem} ({number}).nexulon"));
+        number += 1;
+    }
+    let exported = match crate::session::export(book(), None, None, &target) {
+        Ok(value) => value,
+        Err(error) if error.contains("no saved sessions") => {
+            return Ok(json!({
+                "ran": false,
+                "enabled": enabled,
+                "empty": true,
+                "last": last,
+            }));
+        }
+        Err(error) => return Err(format!("The backup failed: {error}")),
+    };
+    prefs.insert("backupLast".into(), json!(now));
+    store_prefs(&prefs)?;
+    let removed = prune_backups(&folder, backup_keep(&prefs));
+    let path = target.display().to_string();
+    engine::log(&format!(
+        "scheduled backup saved to {path} ({} accounts, {removed} old file(s) removed)",
+        exported.get("accounts").and_then(Value::as_u64).unwrap_or(0)
+    ));
+    Ok(json!({
+        "ran": true,
+        "enabled": enabled,
+        "path": path,
+        "accounts": exported.get("accounts").cloned().unwrap_or(json!(0)),
+        "bytes": exported.get("bytes").cloned().unwrap_or(json!(0)),
+        "removed": removed,
+        "last": now,
+        "next": now.saturating_add(interval * 86_400),
+        "intervalDays": interval,
+    }))
+}
+
+fn backup_folder_pick() -> Result<Value, String> {
+    match crate::dialog::pick_folder() {
+        Some(path) => Ok(json!({ "path": path.display().to_string() })),
+        None => Ok(json!({ "path": Value::Null })),
+    }
+}
+
+fn backup_open() -> Result<Value, String> {
+    let folder = backup_folder(&load_prefs());
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    std::process::Command::new("explorer")
+        .arg(folder.display().to_string())
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    Ok(json!({ "path": folder.display().to_string() }))
 }
 
 // ---------------------------------------------------------------------------
@@ -329,6 +544,120 @@ fn rename(params: &Value) -> Result<Value, String> {
     }
     let saved = engine::rename_account(platform, &name, &new_name)?;
     Ok(json!({ "name": saved }))
+}
+
+/// Persist a user-defined account order. The page sends every visible account
+/// after a drag; unknown names are dropped and anything missing is appended so
+/// a concurrent add can never make an account disappear from the roster.
+fn reorder(params: &Value) -> Result<Value, String> {
+    let platform = platform(params)?;
+    if platform.is_profile_mode() {
+        return Err("Browser profiles are ordered by the browser, not by Nexulon.".into());
+    }
+    let existing = engine::list_accounts(platform);
+    let requested: Vec<String> = params
+        .get("names")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut order: Vec<String> = Vec::with_capacity(existing.len());
+    for name in requested {
+        if existing.iter().any(|candidate| candidate == &name)
+            && !order.iter().any(|candidate| candidate == &name)
+        {
+            order.push(name);
+        }
+    }
+    for name in existing {
+        if !order.iter().any(|candidate| candidate == &name) {
+            order.push(name);
+        }
+    }
+    engine::write_order(platform, &order);
+    Ok(json!({ "order": order }))
+}
+
+// ---------------------------------------------------------------------------
+// portable session packages
+// ---------------------------------------------------------------------------
+fn session_export(params: &Value) -> Result<Value, String> {
+    let platform_name = params
+        .get("platform")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim();
+    let account = params
+        .get("account")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if account.is_some() && platform_name.is_empty() {
+        return Err("Choose a platform before exporting one account.".into());
+    }
+    let platform = if platform_name.is_empty() {
+        None
+    } else {
+        Some(platform(params)?)
+    };
+
+    let target = match params
+        .get("path")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(path) => Path::new(path).to_path_buf(),
+        None => {
+            let suggested = crate::session::suggested_name(platform, account);
+            match crate::dialog::save_session(&suggested) {
+                Some(path) => path,
+                None => return Ok(json!({ "cancelled": true })),
+            }
+        }
+    };
+
+    crate::session::export(book(), platform, account, &target)
+}
+
+fn session_pick() -> Result<Value, String> {
+    let Some(path) = crate::dialog::pick_session() else {
+        return Ok(json!({ "cancelled": true }));
+    };
+    crate::session::inspect(book(), &path)
+}
+
+/// Inspect a package at a known path. Used by the sandbox test; the interface
+/// always reaches `inspect` through the native picker above.
+fn session_inspect(params: &Value) -> Result<Value, String> {
+    let path = params
+        .get("path")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim();
+    if path.is_empty() {
+        return Err("No session package was chosen.".into());
+    }
+    crate::session::inspect(book(), Path::new(path))
+}
+
+fn session_import(params: &Value) -> Result<Value, String> {
+    let path = params
+        .get("path")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    if path.is_empty() {
+        return Err("No session package was chosen.".into());
+    }
+    let replace = flag(params, "replace", false);
+    crate::session::import(book(), Path::new(&path), replace)
 }
 
 fn notes(params: &Value) -> Result<Value, String> {
@@ -606,6 +935,11 @@ pub fn dispatch(method: &str, params: &Value) -> Result<Value, String> {
         "delete" => delete(params),
         "restore" => restore(params),
         "rename" => rename(params),
+        "reorder" => reorder(params),
+        "session_export" => session_export(params),
+        "session_pick" => session_pick(),
+        "session_inspect" => session_inspect(params),
+        "session_import" => session_import(params),
         "notes" => notes(params),
         "artwork_pick" => artwork_pick(),
         "artwork_set" => artwork_set(params),
@@ -619,6 +953,10 @@ pub fn dispatch(method: &str, params: &Value) -> Result<Value, String> {
         "detect" => auto_detect(params),
         "reveal" => reveal(params),
         "prefs" => set_prefs(params),
+        "backup_check" => backup_run(false),
+        "backup_now" => backup_run(true),
+        "backup_folder_pick" => backup_folder_pick(),
+        "backup_open" => backup_open(),
         "autostart" => autostart(params),
         "log" => Ok(log()),
         "open_data" => open_data(),
