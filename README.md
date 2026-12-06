@@ -61,9 +61,9 @@ account to sign in** — in one small, fast app with its own look.
 | | |
 | --- | --- |
 | OS | Windows 10 or Windows 11 (64-bit) |
-| Runtime | Microsoft Edge WebView2 (Evergreen). The MSI bundles the WebView2 bootstrapper and installs it silently when the machine lacks it. Windows 11 already ships it. |
+| Runtime | Microsoft Edge WebView2 (Evergreen). The installer wraps an MSI that bundles the WebView2 bootstrapper and installs it silently when the machine lacks it. Windows 11 already ships it. |
 | Portable exe | No installer, no admin |
-| MSI | Per-machine install to `C:\Program Files`, one UAC prompt |
+| Setup.exe | Per-machine install to `C:\Program Files`, one UAC prompt |
 
 The exe links the static C runtime, so it does not need the Visual C++
 redistributable.
@@ -77,9 +77,11 @@ Run `Nexulon Switcher.exe` from anywhere. Settings and saved logins live in
 profile is written to `%LOCALAPPDATA%\Nexulon Switcher\WebView2`, never next to
 the exe — that is what lets the same binary run from `Program Files`.
 
-### MSI
+### Installer
 
-Double-click `Nexulon Switcher Setup.msi` and approve the UAC prompt.
+Double-click `Nexulon Switcher Setup.exe` and approve the UAC prompt. The setup
+executable extracts its embedded MSI to a temporary folder and hands it to
+Windows Installer, so Apps & features keeps one entry.
 
 - Installs for all users to `C:\Program Files\Nexulon Switcher`.
 - Adds a common Start Menu shortcut and a public desktop shortcut.
@@ -405,19 +407,22 @@ $env:RUSTFLAGS = '-C target-feature=+crt-static --remap-path-prefix=<your-checko
 cargo build --release
 ```
 
-### MSI
+### Installer
 
 WiX 3.14 binaries are not committed. Download and extract
 `wix314-binaries.zip` from <https://github.com/wixtoolset/wix3/releases>, then:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer\build_msi.ps1 -WixDir D:\path\to\wix314
+powershell -ExecutionPolicy Bypass -File installer\build_setup.ps1 -WixDir D:\path\to\wix314
 ```
 
 The script copies the release exe to `installer\payload`, compiles the WiX
-source, and writes `Nexulon Switcher Setup.msi` next to the project. It refuses
-to build when `installer\redist\MicrosoftEdgeWebView2Setup.exe` is missing.
-Installer artwork can be regenerated with `python tools\make_installer_art.py`.
+source into `installer\payload\Nexulon Switcher Setup.msi`, then embeds that MSI
+in `Nexulon Switcher Setup.exe` next to the project. The MSI is left in
+`installer\payload` for managed deployment; `installer\build_msi.ps1` builds
+only the MSI. It refuses to build when
+`installer\redist\MicrosoftEdgeWebView2Setup.exe` is missing. Installer artwork
+can be regenerated with `python tools\make_installer_art.py`.
 
 ## Layout
 
@@ -441,7 +446,7 @@ Installer artwork can be regenerated with `python tools\make_installer_art.py`.
 | `.github/` | issue forms, contribution guide and the Windows build workflow |
 | `assets/platforms/` | bundled platform SVGs |
 | `data/Platforms.default.json` | bundled platform pack (45 services, grouped by category) |
-| `installer/` | WiX source, license, artwork, WebView2 redist, build script |
+| `installer/` | WiX source, setup wrapper, license, artwork, WebView2 redist, build scripts |
 | `tools/make_icon.py` | builds `assets/icon-source.svg` into the PNG, ICO and raw RGBA used by the app |
 | `tools/sandbox_test.py` | end-to-end engine test against a throwaway data dir |
 | `tools/make_installer_art.py` | generates `installer\banner.bmp` / `dialog.bmp` |

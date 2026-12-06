@@ -5,9 +5,11 @@
 /installer/*.wixpdb
 /installer/NexulonSwitcher.build.*
 *.pdb
+*.wixpdb
 
 # Local deliverables
 /Nexulon Switcher.exe
+/Nexulon Switcher Setup.exe
 /Nexulon Switcher Setup.msi
 /screenshots
 /shots

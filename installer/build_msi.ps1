@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $installer = $PSScriptRoot
 $root = Split-Path -Parent $installer
 if (-not $Output) {
-    $Output = Join-Path $root "Nexulon Switcher Setup.msi"
+    $Output = Join-Path $installer "payload\Nexulon Switcher Setup.msi"
 }
 
 if (-not $WixDir) {
