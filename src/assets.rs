@@ -70,3 +70,13 @@ pub fn mark_data_uri() -> String {
         base64::engine::general_purpose::STANDARD.encode(bytes)
     )
 }
+
+/// The outlined NEXULON / CORP wordmark used by the About panel.
+pub fn wordmark_data_uri() -> String {
+    use base64::Engine;
+    let bytes = include_bytes!("../web/wordmark.svg");
+    format!(
+        "data:image/svg+xml;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
+}

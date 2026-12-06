@@ -6,7 +6,7 @@
 //! The page talks to Rust with `window.ipc.postMessage(JSON)` and receives a
 //! single call back into `window.__nexulonReply(id, ok, payload)`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::{Map, Value, json};
@@ -597,14 +597,34 @@ fn session_export(params: &Value) -> Result<Value, String> {
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty());
-    if account.is_some() && platform_name.is_empty() {
-        return Err("Choose a platform before exporting one account.".into());
+    let accounts: Option<Vec<String>> = match params.get("accounts").and_then(Value::as_array) {
+        Some(list) => Some(
+            list.iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_string)
+                .collect(),
+        ),
+        None => account.map(|name| vec![name.to_string()]),
+    };
+    if accounts.is_some() && platform_name.is_empty() {
+        return Err("Choose a platform before exporting selected accounts.".into());
+    }
+    if accounts.as_ref().is_some_and(Vec::is_empty) {
+        return Err("Choose at least one account to export.".into());
     }
     let platform = if platform_name.is_empty() {
         None
     } else {
         Some(platform(params)?)
     };
+    let single = accounts
+        .as_ref()
+        .filter(|list| list.len() == 1)
+        .and_then(|list| list.first())
+        .map(String::as_str);
+    let count = accounts.as_ref().map(Vec::len).unwrap_or(0);
 
     let target = match params
         .get("path")
@@ -614,7 +634,7 @@ fn session_export(params: &Value) -> Result<Value, String> {
     {
         Some(path) => Path::new(path).to_path_buf(),
         None => {
-            let suggested = crate::session::suggested_name(platform, account);
+            let suggested = crate::session::suggested_name(platform, single, count);
             match crate::dialog::save_session(&suggested) {
                 Some(path) => path,
                 None => return Ok(json!({ "cancelled": true })),
@@ -622,42 +642,116 @@ fn session_export(params: &Value) -> Result<Value, String> {
         }
     };
 
-    crate::session::export(book(), platform, account, &target)
+    crate::session::export(book(), platform, accounts.as_deref(), &target)
 }
 
 fn session_pick() -> Result<Value, String> {
-    let Some(path) = crate::dialog::pick_session() else {
+    let Some(paths) = crate::dialog::pick_sessions() else {
         return Ok(json!({ "cancelled": true }));
     };
-    crate::session::inspect(book(), &path)
+    crate::session::inspect_many(book(), &paths)
 }
 
-/// Inspect a package at a known path. Used by the sandbox test; the interface
-/// always reaches `inspect` through the native picker above.
+/// Inspect one or more packages at known paths. Used by the sandbox test; the
+/// interface always reaches `inspect` through the native picker above.
 fn session_inspect(params: &Value) -> Result<Value, String> {
-    let path = params
-        .get("path")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim();
-    if path.is_empty() {
+    let paths: Vec<PathBuf> = match params.get("paths").and_then(Value::as_array) {
+        Some(list) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .collect(),
+        None => {
+            let path = params
+                .get("path")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .trim();
+            if path.is_empty() {
+                return Err("No session package was chosen.".into());
+            }
+            vec![PathBuf::from(path)]
+        }
+    };
+    if paths.is_empty() {
         return Err("No session package was chosen.".into());
     }
-    crate::session::inspect(book(), Path::new(path))
+    crate::session::inspect_many(book(), &paths)
 }
 
 fn session_import(params: &Value) -> Result<Value, String> {
-    let path = params
-        .get("path")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    if path.is_empty() {
+    let paths: Vec<String> = match params.get("paths").and_then(Value::as_array) {
+        Some(list) => list
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+            .collect(),
+        None => {
+            let path = params
+                .get("path")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+            if path.is_empty() {
+                return Err("No session package was chosen.".into());
+            }
+            vec![path]
+        }
+    };
+    if paths.is_empty() {
         return Err("No session package was chosen.".into());
     }
     let replace = flag(params, "replace", false);
-    crate::session::import(book(), Path::new(&path), replace)
+    let mut imported = Vec::new();
+    let mut skipped = Vec::new();
+    let mut errors = Vec::new();
+    let mut backups: Vec<String> = Vec::new();
+    for path in &paths {
+        match crate::session::import(book(), Path::new(path), replace) {
+            Ok(mut result) => {
+                for key in ["imported", "skipped", "errors"] {
+                    let Some(items) = result.get_mut(key).and_then(Value::as_array_mut) else {
+                        continue;
+                    };
+                    for item in items.iter_mut() {
+                        if let Some(object) = item.as_object_mut() {
+                            object.insert("package".into(), json!(path));
+                        }
+                    }
+                }
+                if let Some(list) = result.get("imported").and_then(Value::as_array) {
+                    imported.extend(list.iter().cloned());
+                }
+                if let Some(list) = result.get("skipped").and_then(Value::as_array) {
+                    skipped.extend(list.iter().cloned());
+                }
+                if let Some(list) = result.get("errors").and_then(Value::as_array) {
+                    errors.extend(list.iter().cloned());
+                }
+                if let Some(backup) = result.get("backup").and_then(Value::as_str) {
+                    backups.push(backup.to_string());
+                }
+            }
+            Err(error) => errors.push(json!({
+                "package": path,
+                "message": error,
+            })),
+        }
+    }
+    Ok(json!({
+        "imported": imported,
+        "skipped": skipped,
+        "errors": errors,
+        "accounts": imported.len(),
+        "backup": backups.first().map(|path| json!(path)).unwrap_or(Value::Null),
+        "backups": backups,
+        "packages": paths.len(),
+    }))
 }
 
 fn notes(params: &Value) -> Result<Value, String> {
@@ -924,6 +1018,7 @@ pub fn dispatch(method: &str, params: &Value) -> Result<Value, String> {
             "version": env!("CARGO_PKG_VERSION"),
             "logo": crate::assets::logo_data_uri(),
             "mark": crate::assets::mark_data_uri(),
+            "wordmark": crate::assets::wordmark_data_uri(),
             "dataRoot": config::data_root().display().to_string(),
             "logPath": config::log_path().display().to_string(),
         })),

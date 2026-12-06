@@ -1,8 +1,8 @@
 """Build the Nexulon app icon from ``assets/icon-source.svg``.
 
-The vector is rasterised with the Edge/Chromium build that ships with Windows,
-so the repo needs no SVG rasteriser. The resulting PNG, multi-size ICO and raw
-RGBA feed the window icon, the executable icon and the in-app header.
+The vector is rasterised with the Edge or Chrome build that ships with
+Windows, so the repo needs no SVG rasteriser. The resulting PNG, multi-size ICO
+and raw RGBA feed the window icon, the executable icon and the in-app header.
 
     python tools/make_icon.py
 """
@@ -24,17 +24,19 @@ SOURCE_SMALL = ASSETS / "icon-small.svg"
 SIZE = 512
 SCALE = 2
 
-EDGE_CANDIDATES = [
+BROWSER_CANDIDATES = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
 ]
 
 
 def find_edge() -> str:
-    for candidate in EDGE_CANDIDATES:
+    for candidate in BROWSER_CANDIDATES:
         if Path(candidate).exists():
             return candidate
-    raise SystemExit("Microsoft Edge not found; it is needed to rasterise the SVG.")
+    raise SystemExit("Microsoft Edge or Google Chrome is needed to rasterise the SVG.")
 
 
 def render(source: Path) -> Image.Image:

@@ -568,10 +568,19 @@ fn u32_at(bytes: &[u8], index: usize) -> Option<u32> {
 pub fn export(
     book: &Book,
     platform: Option<&Platform>,
-    account: Option<&str>,
+    accounts: Option<&[String]>,
     target: &Path,
 ) -> Result<Value, String> {
-    let account = account.map(str::trim).filter(|name| !name.is_empty());
+    let requested: Vec<String> = accounts
+        .unwrap_or(&[])
+        .iter()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .collect();
+    let has_request = accounts.is_some();
+    if has_request && requested.is_empty() {
+        return Err("Choose at least one account to export.".into());
+    }
     let mut selected: Vec<(&Platform, Vec<String>)> = Vec::new();
     if let Some(platform) = platform {
         if platform.is_profile_mode() {
@@ -584,19 +593,25 @@ pub fn export(
         if names.is_empty() {
             return Err(format!("{} has no saved accounts to export.", platform.name));
         }
-        let names = match account {
-            Some(account) if !account.trim().is_empty() => {
+        let names = if has_request {
+            let mut chosen: Vec<String> = Vec::new();
+            let mut seen: HashSet<String> = HashSet::new();
+            for account in &requested {
                 if !names.iter().any(|name| name == account) {
                     return Err(format!("No account named {account:?} was found."));
                 }
-                vec![account.to_string()]
+                if seen.insert(account.to_lowercase()) {
+                    chosen.push(account.clone());
+                }
             }
-            _ => names,
+            chosen
+        } else {
+            names
         };
         selected.push((platform, names));
     } else {
-        if account.is_some() {
-            return Err("Choose a platform before exporting one account.".into());
+        if has_request {
+            return Err("Choose a platform before exporting selected accounts.".into());
         }
         for platform in book.all() {
             if platform.is_profile_mode() {
@@ -615,8 +630,12 @@ pub fn export(
 
     let scope = if platform.is_none() {
         "all"
-    } else if account.is_some() {
-        "account"
+    } else if has_request {
+        if selected.first().map(|(_, names)| names.len()).unwrap_or(0) == 1 {
+            "account"
+        } else {
+            "selection"
+        }
     } else {
         "platform"
     };
@@ -867,6 +886,118 @@ pub fn inspect(book: &Book, path: &Path) -> Result<Value, String> {
         "platforms": platforms,
         "bytes": fs::metadata(path).map(|meta| meta.len()).unwrap_or(0),
     }))
+}
+
+/// Inspect several packages as one import preview. Platforms with the same
+/// name are merged while keeping the order they first appeared in, so selecting
+/// three packages from one game yields one row instead of three.
+pub fn inspect_many(book: &Book, paths: &[PathBuf]) -> Result<Value, String> {
+    if paths.is_empty() {
+        return Err("No session packages were chosen.".into());
+    }
+    let mut packages = Vec::new();
+    let mut failures = Vec::new();
+    let mut platforms: Vec<Value> = Vec::new();
+    let mut total = 0usize;
+    let mut bytes = 0u64;
+    let mut created_at = 0u64;
+
+    for path in paths {
+        let inspected = match inspect(book, path) {
+            Ok(value) => value,
+            Err(error) => {
+                failures.push(json!({
+                    "path": path.display().to_string(),
+                    "message": error,
+                }));
+                continue;
+            }
+        };
+        total += inspected
+            .get("accounts")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as usize;
+        bytes += inspected.get("bytes").and_then(Value::as_u64).unwrap_or(0);
+        created_at = created_at.max(
+            inspected
+                .get("createdAt")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+        );
+
+        if let Some(incoming) = inspected.get("platforms").and_then(Value::as_array) {
+            for entry in incoming {
+                let name = entry.get("name").and_then(Value::as_str).unwrap_or_default();
+                if let Some(existing) = platforms
+                    .iter_mut()
+                    .find(|platform| platform.get("name").and_then(Value::as_str) == Some(name))
+                {
+                    merge_names(existing, "accounts", entry);
+                    merge_names(existing, "conflictNames", entry);
+                    let count = existing
+                        .get("accounts")
+                        .and_then(Value::as_array)
+                        .map(Vec::len)
+                        .unwrap_or(0);
+                    let conflicts = existing
+                        .get("conflictNames")
+                        .and_then(Value::as_array)
+                        .map(Vec::len)
+                        .unwrap_or(0);
+                    existing["count"] = json!(count);
+                    existing["conflicts"] = json!(conflicts);
+                } else {
+                    platforms.push(entry.clone());
+                }
+            }
+        }
+        packages.push(inspected);
+    }
+
+    if packages.is_empty() {
+        let message = failures
+            .first()
+            .and_then(|failure| failure.get("message"))
+            .and_then(Value::as_str)
+            .unwrap_or("No session package could be read.");
+        return Err(message.to_string());
+    }
+    let first = &packages[0];
+    Ok(json!({
+        "path": if packages.len() == 1 { first.get("path").cloned().unwrap_or(Value::Null) } else { Value::Null },
+        "paths": packages
+            .iter()
+            .filter_map(|package| package.get("path").cloned())
+            .collect::<Vec<Value>>(),
+        "scope": if packages.len() == 1 { first.get("scope").cloned().unwrap_or(Value::Null) } else { json!("mixed") },
+        "createdAt": created_at,
+        "accounts": total,
+        "platforms": platforms,
+        "bytes": bytes,
+        "packages": packages,
+        "errors": failures,
+    }))
+}
+
+fn merge_names(target: &mut Value, key: &str, incoming: &Value) {
+    let Some(additions) = incoming.get(key).and_then(Value::as_array) else {
+        return;
+    };
+    let Some(existing) = target.get_mut(key).and_then(Value::as_array_mut) else {
+        return;
+    };
+    for name in additions {
+        let Some(name) = name.as_str() else { continue };
+        let already = existing.iter().any(|present| {
+            present
+                .as_str()
+                .map(|value| value.eq_ignore_ascii_case(name))
+                .unwrap_or(false)
+        });
+        if !already {
+            existing.push(json!(name));
+        }
+    }
 }
 
 /// Accounts in this package that already exist on disk and would be replaced.
@@ -1356,10 +1487,17 @@ fn now_seconds() -> u64 {
 }
 
 /// Suggested file name used by the native save dialog.
-pub fn suggested_name(platform: Option<&Platform>, account: Option<&str>) -> String {
+pub fn suggested_name(
+    platform: Option<&Platform>,
+    account: Option<&str>,
+    count: usize,
+) -> String {
     let stem = match (platform, account) {
         (Some(platform), Some(account)) => {
             format!("Nexulon - {} - {}", platform.name, account)
+        }
+        (Some(platform), None) if count > 1 => {
+            format!("Nexulon - {} - {count} accounts", platform.name)
         }
         (Some(platform), None) => format!("Nexulon - {}", platform.name),
         _ => "Nexulon - all sessions".to_string(),

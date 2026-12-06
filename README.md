@@ -35,15 +35,18 @@ account to sign in** — in one small, fast app with its own look.
 - **Steam** personas, **Chrome** Google names and pictures, **Firefox** account
   names and **Claude** emails are read from local files, so cards fill in
   themselves without any network call.
-- The app bar is logo-only, with the Nexulon Corp identity carried by the About
-  panel; no build date or version string in the chrome.
+- The app bar carries the Nexulon Corp emblem and wordmark; the About panel
+  shows the full Cyber Circuit lockup, with no build date or version string in
+  the chrome.
 - Deleting an account is immediate: the saved session moves to a recoverable
   `.trash` folder, so a mistake can still be restored from disk.
 - **Drag an account card** to arrange the roster; the layout is saved as
-  **Custom order** and restored on the next launch.
-- **Export** one account, every account of a service, or every saved session
-  into a single `.nexulon` package; **Import** merges a package back, keeping
-  both copies or replacing the matching accounts.
+  **Custom order** and restored on the next launch. The signed-in account always
+  rises to the first card and drops back into its saved slot afterwards.
+- **Export** one account, a selected batch, every account of a service, or every
+  saved session into a single `.nexulon` package; **Import** accepts one or more
+  packages at once, merging the preview and keeping both copies or replacing
+  the matching accounts.
 
 ## Screenshots
 
@@ -98,6 +101,10 @@ Double-click `Nexulon Switcher Setup.msi` and approve the UAC prompt.
 - **Double-click an account** (or select it and press `Enter`) to sign in. A
   **single click** on an account that has a Riot profile opens that profile;
   the short delay lets a double-click cancel it and sign in as before.
+- **Select** in the platform header starts a batch: click cards to tick them,
+  use **Select all**, **Clear**, then **Export selected** to save them as one
+  package. `Ctrl+A` selects everything, `Space`/`Enter` toggles the focused card,
+  and `Esc` cancels without exporting.
 - **Grid / Tiles / Details** in the platform header switches how the roster is
   laid out. Tiles fit more accounts on screen and Details turns each card into
   a compact row; the choice is remembered across launches.
@@ -105,7 +112,8 @@ Double-click `Nexulon Switcher Setup.msi` and approve the UAC prompt.
   **Move to top / Move up / Move down / Move to bottom** in the card menu. The
   roster switches to **Custom order**, and that arrangement is kept for the
   next launch; drag is disabled while searching and on browser-profile
-  platforms.
+  platforms. The signed-in card stays pinned first for display and returns to
+  its stored slot when another account is switched in.
 - The card face shows the name, local name and badges only. The **account ID**
   is kept out of the way in the `⋯` menu header, with **Copy account ID** below
   it. The same menu opens **Export this session…**, **Import sessions…**,
@@ -113,8 +121,8 @@ Double-click `Nexulon Switcher Setup.msi` and approve the UAC prompt.
   *Add or change picture*, *Add or change cover*, and the matching remove
   actions.
 - **Add account** captures whatever is signed in right now; **Detect folder**
-  finds the launcher installation. **Import** and **Export** in the platform
-  header handle the whole service.
+  finds the launcher installation. **Import**, **Export** and **Select** in the
+  platform header handle packages and batches for the whole service.
 - The gear opens settings: **General** (launch after switch, clear old login,
   start with Windows, session backup/import and scheduled backups), **Look**
   (theme, accent, density, motion, default order), **Platforms** (services
@@ -139,17 +147,26 @@ account carries its ID, notes and avatar/cover, so a package can be restored on
 another PC without copying the whole data folder.
 
 - **Export this session…** in an account's `⋯` menu saves one account.
+- **Select** in the platform header turns the cards into checkboxes. Tick any
+  accounts, use **Select all** or **Clear**, then **Export selected** to write
+  them into one package. The header count updates as you pick.
 - **Export** in the platform header, or **Export all … sessions** in the menu,
   saves every account for that service.
 - **Export every session** in Settings → General, or the command palette,
   saves every copy-mode service into one package.
-- **Import sessions…** previews the package's platforms and accounts, and
-  counts the names that already exist, then adds them. An existing name gets an
+- **Import sessions…** accepts several `.nexulon` files at once. The preview
+  merges platforms with the same name, lists the accounts and counts the names
+  that already exist, then adds them. An existing name gets an
   **“(imported)”** suffix; tick **Replace accounts that already exist** to
   overwrite the matching accounts instead. A Replace import first saves a
-  **Before import …** safety package in the data folder's `Backups` folder.
+  **Before import …** safety package in the data folder's `Backups` folder for
+  each package that replaces anything.
 - Exports are read back and checked for integrity before a new file replaces an
   older package, so a truncated archive is never reported as saved.
+- When several packages are chosen for import, each one is inspected on its own:
+  an unreadable package is reported in the preview without blocking the others.
+  The preview totals accounts, bytes and existing-name conflicts across the
+  whole batch.
 - Browser profiles are not copied, so profile-mode services are left out of
   exports and skipped on import. Services that are not in this install are
   skipped too. The rest of a full package still imports.
@@ -281,15 +298,17 @@ refresh rotates the Riot sign-in once instead of once per field.
 | `Ctrl+1` … `Ctrl+9` | Jump to platform 1–9 |
 | `←` `→` `↑` `↓` | Move across the roster |
 | `Ctrl+↑` / `Ctrl+↓` | Move the selected account up or down in Custom order |
-| `Enter` | Sign in to the selected account |
-| `Esc` | Clear search, close a menu, or close settings |
+| `Enter` | Sign in to the selected account; in selection mode, tick or untick it |
+| `Space` | Tick or untick the selected account while selecting |
+| `Ctrl+A` | Select every account while selecting |
+| `Esc` | Cancel selection, clear search, close a menu, or close settings |
 
 ### Look and feel
 
-Five themes (Circuit, Aurora, Ember, Frost, Mono), six accents, comfortable or
-compact cards, and a reduce-motion switch. Every account card takes a hue from
-its own name, so the roster reads at a glance. Three roster layouts — **Grid**,
-**Tiles** and **Details** — are switched from the platform header and
+Five themes (Cyber Circuit, Aurora, Ember, Frost, Mono), six accents, comfortable
+or compact cards, and a reduce-motion switch. Every account card takes a hue
+from its own name, so the roster reads at a glance. Three roster layouts —
+**Grid**, **Tiles** and **Details** — are switched from the platform header and
 remembered across launches. The native Windows title bar is repainted through
 DWM to the active theme's background, text and border colours, so there is no
 second dark strip above the app and no repeated wordmark.
@@ -301,8 +320,9 @@ second dark strip above the app and no repeated wordmark.
 | Command palette | `Ctrl+K` fuzzy search across accounts, platforms and actions |
 | Pinned favourites | Pin accounts so they sit above the rest of the roster |
 | Sort modes | Recent first, Name A–Z, Name Z–A, Most used, Custom order |
-| Drag to reorder | Drag cards, use the **Arrange** menu, or press `Ctrl+↑`/`Ctrl+↓`; the custom arrangement is saved per launch |
-| Session packages | Export one account, one service or every session to a `.nexulon` package; verified on write, conflict preview and pre-replace safety backup on import |
+| Drag to reorder | Drag cards, use the **Arrange** menu, or press `Ctrl+↑`/`Ctrl+↓`; the custom arrangement is saved per launch and the signed-in card keeps its slot |
+| Batch selection | Tick several cards, select all or clear, and export them together as one package |
+| Session packages | Export one account, a selected batch, one service or every session to a `.nexulon` package; import one or more packages with a merged conflict preview and a pre-replace safety backup |
 | Scheduled backups | Daily, weekly or 30-day `.nexulon` snapshots with folder choice and retention, from Settings → General |
 | Live search | Filters names, account IDs and notes as you type |
 | Per-account notes | Free-text notes stored with the saved session |
@@ -316,7 +336,7 @@ second dark strip above the app and no repeated wordmark.
 | Copy ID / Open folder | One click to the account id or its folder on disk |
 | Instant delete | Delete removes the account at once; the session folder is kept in `.trash` for recovery from disk |
 | Themes and density | Five themes, six accents, compact mode, reduce motion |
-| Cyber Circuit look | Deep-navy surfaces, neon-cyan circuit grid, and a redesigned neon-N brand mark |
+| Cyber Circuit look | Deep-navy surfaces, neon-cyan circuit grid, and the geometric N emblem with wordmark |
 | Toasts | Non-blocking results with an action button where one makes sense |
 | Collapsible rail | Launcher chips become icons instead of overlapping |
 | Installed-only rail | Optional switch hides services that are not installed, while keeping the open one visible |
@@ -440,8 +460,9 @@ target\debug\nexulon-switcher.exe --dump valorant_status
 target\debug\nexulon-switcher.exe --dump riot_profile '{"platform":"Riot Games","account":"Name"}'
 target\debug\nexulon-switcher.exe --dump artwork_set '{"platform":"Steam","account":"Name","kind":"cover","path":"D:/art.png"}'
 target\debug\nexulon-switcher.exe --dump session_export '{"platform":"Steam","account":"Name","path":"D:/Name.nexulon"}'
-target\debug\nexulon-switcher.exe --dump session_inspect '{"path":"D:/Name.nexulon"}'
-target\debug\nexulon-switcher.exe --dump session_import '{"path":"D:/Name.nexulon","replace":false}'
+target\debug\nexulon-switcher.exe --dump session_export '{"platform":"Steam","accounts":["One","Two"],"path":"D:/Selection.nexulon"}'
+target\debug\nexulon-switcher.exe --dump session_inspect '{"paths":["D:/One.nexulon","D:/Two.nexulon"]}'
+target\debug\nexulon-switcher.exe --dump session_import '{"paths":["D:/One.nexulon","D:/Two.nexulon"],"replace":false}'
 
 # Full add/switch/rename/notes/reorder/export/import/delete/restore round trip in a sandbox
 # (it drives the app through --dump, so point it at the debug build)
@@ -470,8 +491,10 @@ Never point `--dump switch` at real data unless you intend to switch.
 - Rename/notes/delete operate on the saved logins in the Nexulon data folder.
 - Dragging cards, the card menu's **Arrange** actions and `Ctrl+↑`/`Ctrl+↓`
   persist the complete order in `order.json` and select **Custom order**. The
-  other sort modes still put the signed-in account and pinned favourites first;
-  Custom order uses the arrangement exactly as saved.
+  signed-in account is promoted to the first card for display without changing
+  its stored slot, so switching to another account drops it back where it was
+  arranged. The other sort modes still put the signed-in account and pinned
+  favourites first.
 - Delete never erases: the session folder is renamed into
   `LoginCache\<Platform>\.trash\<name>.<unix>`. Only an explicit trash purge
   would remove it, and the app does not offer one.

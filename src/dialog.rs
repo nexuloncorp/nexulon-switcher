@@ -78,6 +78,7 @@ fn filter_wide(description: &str) -> Vec<u16> {
 }
 
 const OFN_OVERWRITEPROMPT: u32 = 0x0000_0002;
+const OFN_ALLOWMULTISELECT: u32 = 0x0000_0200;
 const OFN_FILEMUSTEXIST: u32 = 0x0000_1000;
 const OFN_PATHMUSTEXIST: u32 = 0x0000_0800;
 const OFN_NOCHANGEDIR: u32 = 0x0000_0008;
@@ -119,6 +120,39 @@ fn chosen_path(buffer: &[u16]) -> Option<PathBuf> {
     Some(PathBuf::from(OsString::from_wide(&buffer[..length])))
 }
 
+/// A multi-select dialog stores the folder first, then each chosen file name,
+/// each NUL-terminated. A single selection stores one complete path instead.
+fn chosen_paths(buffer: &[u16]) -> Vec<PathBuf> {
+    let mut parts: Vec<OsString> = Vec::new();
+    let mut start = 0usize;
+    for (index, value) in buffer.iter().enumerate() {
+        if *value != 0 {
+            continue;
+        }
+        if index == start {
+            break;
+        }
+        parts.push(OsString::from_wide(&buffer[start..index]));
+        start = index + 1;
+    }
+    if parts.is_empty() {
+        return Vec::new();
+    }
+    if parts.len() == 1 {
+        return vec![PathBuf::from(parts.remove(0))];
+    }
+    let folder = PathBuf::from(&parts[0]);
+    if folder.is_dir() {
+        parts
+            .into_iter()
+            .skip(1)
+            .map(|name| folder.join(name))
+            .collect()
+    } else {
+        parts.into_iter().map(PathBuf::from).collect()
+    }
+}
+
 /// Show the picker and return the chosen image, or `None` if it was cancelled.
 pub fn pick_image() -> Option<PathBuf> {
     let filter = filter_wide(
@@ -141,26 +175,31 @@ pub fn pick_image() -> Option<PathBuf> {
     chosen_path(&buffer)
 }
 
-/// Pick a Nexulon session package to import.
-pub fn pick_session() -> Option<PathBuf> {
+/// Pick one or more Nexulon session packages to import.
+pub fn pick_sessions() -> Option<Vec<PathBuf>> {
     let filter = filter_wide(
         "Nexulon sessions (*.nexulon)\0*.nexulon\0All files\0*.*\0\0",
     );
     let title = wide("Import sessions");
-    let mut buffer = vec![0u16; 32_768];
+    let mut buffer = vec![0u16; 65_536];
 
     let mut dialog = empty_dialog();
     dialog.lpstr_filter = filter.as_ptr();
     dialog.lpstr_file = buffer.as_mut_ptr();
     dialog.n_max_file = buffer.len() as u32;
     dialog.lpstr_title = title.as_ptr();
-    dialog.flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
+    dialog.flags = OFN_ALLOWMULTISELECT
+        | OFN_FILEMUSTEXIST
+        | OFN_PATHMUSTEXIST
+        | OFN_NOCHANGEDIR
+        | OFN_EXPLORER;
 
     let chosen = unsafe { GetOpenFileNameW(&mut dialog) };
     if chosen == 0 {
         return None;
     }
-    chosen_path(&buffer)
+    let paths = chosen_paths(&buffer);
+    if paths.is_empty() { None } else { Some(paths) }
 }
 
 /// Pick where to save a session package. The suggested name is pre-filled so

@@ -2,7 +2,7 @@
 
 Runs a built binary against a throwaway data directory so no real launcher
 login is ever touched. Exercises add -> switch -> rename -> notes -> reorder ->
-export/import -> delete (to trash) -> restore.
+export/import -> batch selection -> multi-package import -> delete (to trash) -> restore.
 
 Set NEXULON_EXE to test a specific build; it defaults to the debug binary.
 """
@@ -229,6 +229,83 @@ def main() -> None:
     expect("replace kept both accounts", sorted(a["name"] for a in replaced), ["Renamed", "Third"])
     expect("replace restored notes", [a["notes"] for a in replaced if a["name"] == "Renamed"][0], "hello")
     expect("replace restored avatar", bool([a for a in replaced if a["name"] == "Third"][0]["avatar"]), True)
+
+    # --- batch selection export ------------------------------------------
+    selection_package = SANDBOX / "selection.nexulon"
+    exported = run(
+        "session_export",
+        {
+            "platform": "TestApp",
+            "accounts": ["Third", "Renamed"],
+            "path": str(selection_package),
+        },
+    )
+    expect("selection export scope", exported["scope"], "selection")
+    expect("selection export accounts", exported["accounts"], 2)
+    expect("selection package exists", selection_package.is_file(), True)
+
+    one_selection = SANDBOX / "one-selection.nexulon"
+    exported = run(
+        "session_export",
+        {"platform": "TestApp", "accounts": ["Third"], "path": str(one_selection)},
+    )
+    expect("one selected export scope", exported["scope"], "account")
+    expect("one selected export accounts", exported["accounts"], 1)
+
+    # --- multi-package import --------------------------------------------
+    batch_one = SANDBOX / "batch-one.nexulon"
+    batch_two = SANDBOX / "batch-two.nexulon"
+    for path, name, payload in (
+        (batch_one, "Batch One", b"BATCH-ONE"),
+        (batch_two, "Batch Two", b"BATCH-TWO"),
+    ):
+        write_package(
+            path,
+            {
+                "format": "nexulon-sessions",
+                "version": 1,
+                "createdAt": 0,
+                "scope": "account",
+                "platforms": [
+                    {
+                        "name": "TestApp",
+                        "accounts": [{"name": name, "id": "", "notes": "", "artwork": {}}],
+                    }
+                ],
+            },
+            {"files/0/0/login.dat": payload},
+        )
+
+    inspected = run("session_inspect", {"paths": [str(batch_one), str(batch_two)]})
+    expect("batch inspect accounts", inspected["accounts"], 2)
+    expect("batch inspect merges platforms", len(inspected["platforms"]), 1)
+    expect(
+        "batch inspect merges names",
+        sorted(inspected["platforms"][0]["accounts"]),
+        ["Batch One", "Batch Two"],
+    )
+    expect("batch inspect paths", len(inspected["paths"]), 2)
+    expect("batch inspect errors", len(inspected["errors"]), 0)
+
+    imported = run(
+        "session_import",
+        {"paths": [str(batch_one), str(batch_two)], "replace": False},
+    )
+    expect("batch import accounts", imported["accounts"], 2)
+    expect("batch import packages", imported["packages"], 2)
+    expect("batch import backups", imported["backups"], [])
+    expect(
+        "batch import both names",
+        sorted(a["name"] for a in run("accounts", {"platform": "TestApp"})["accounts"]),
+        ["Batch One", "Batch Two", "Renamed", "Third"],
+    )
+    expect(
+        "batch import carried files",
+        read(DATA / "LoginCache/TestApp/Batch One/login.dat"),
+        "BATCH-ONE",
+    )
+    for name in ("Batch One", "Batch Two"):
+        run("delete", {"platform": "TestApp", "account": name})
 
     # A damaged package must not replace (and lose) the existing account.
     damaged = SANDBOX / "damaged.nexulon"

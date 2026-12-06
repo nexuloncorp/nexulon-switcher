@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="190" viewBox="0 0 1120 190" role="img" aria-label="Nexulon Corp wordmark">
+
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0.9" y2="1">
+    <stop offset="0" stop-color="#020811"/><stop offset=".55" stop-color="#03101B"/><stop offset="1" stop-color="#02070D"/>
+  </linearGradient>
+  <radialGradient id="halo" cx="50%" cy="40%" r="54%">
+    <stop offset="0" stop-color="#073B60" stop-opacity=".48"/><stop offset=".58" stop-color="#031526" stop-opacity=".18"/><stop offset="1" stop-color="#020811" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="faceBlue" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#061C31"/><stop offset=".45" stop-color="#062C4B"/><stop offset="1" stop-color="#03101F"/>
+  </linearGradient>
+  <linearGradient id="beamBlue" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0A2C4B"/><stop offset=".48" stop-color="#061B31"/><stop offset="1" stop-color="#073D78"/>
+  </linearGradient>
+  <linearGradient id="edgeCyan" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#C3FFFF"/><stop offset=".24" stop-color="#16E7FF"/><stop offset=".65" stop-color="#078DFF"/><stop offset="1" stop-color="#3CEBFF"/>
+  </linearGradient>
+  <linearGradient id="wordGlow" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#E1FFFF"/><stop offset=".4" stop-color="#35E7FF"/><stop offset="1" stop-color="#0789D8"/>
+  </linearGradient>
+  <filter id="neon" x="-70%" y="-70%" width="240%" height="240%">
+    <feGaussianBlur stdDeviation="7" result="blur"/><feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.02  0 0 0 0 0.55  0 0 0 0 1  0 0 0 .9 0" result="tint"/>
+    <feMerge><feMergeNode in="tint"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="softNeon" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="3.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+
+<g filter="url(#softNeon)"><path d="M0 76 V0 L74 76 V0" transform="translate(150 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M72 0 H0 V76 H72 M0 38 H56" transform="translate(261 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0 L74 76 M74 0 L0 76" transform="translate(370 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0 V54 Q0 76 20 76 H54 Q74 76 74 54 V0" transform="translate(481 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0 V76 H72" transform="translate(592 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M17 0 H57 Q74 0 74 17 V59 Q74 76 57 76 H17 Q0 76 0 59 V17 Q0 0 17 0 Z" transform="translate(701 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 76 V0 L74 76 V0" transform="translate(812 10) scale(0.95)" fill="none" stroke="#26DFFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M195.6 133.5 H353.48999999999995 M645.7099999999999 133.5 H803.6" stroke="#00CFEA" stroke-width="3.5" opacity=".9"/>
+<path d="M64 4 H19 Q3 4 3 20 V56 Q3 72 19 72 H64" transform="translate(370.59 109.75) scale(0.6649999999999999)" fill="none" stroke="#08D9E8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M17 0 H57 Q74 0 74 17 V59 Q74 76 57 76 H17 Q0 76 0 59 V17 Q0 0 17 0 Z" transform="translate(441.08 109.75) scale(0.6649999999999999)" fill="none" stroke="#08D9E8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 72 V4 H43 Q62 4 62 21 Q62 38 43 38 H0 M34 38 L65 72" transform="translate(516.225 109.75) scale(0.6649999999999999)" fill="none" stroke="#08D9E8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 72 V4 H43 Q62 4 62 21 Q62 38 43 38 H0" transform="translate(587.38 109.75) scale(0.6649999999999999)" fill="none" stroke="#08D9E8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>
