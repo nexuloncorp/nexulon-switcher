@@ -1,0 +1,319 @@
+{
+  "Platform-WIP": {},
+  "Platforms": {
+    "Steam": {
+      "Identifiers": [
+        "s",
+        "steam",
+        "valve"
+      ],
+      "ExeLocationDefault": "/usr/bin/steam",
+      "ExesToEnd": [
+        "steam",
+        "steamwebhelper"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$XDG_DATA_HOME/Steam/config/loginusers.vdf": "loginusers.vdf",
+        "$XDG_DATA_HOME/Steam/config/config.vdf": "config.vdf",
+        "$XDG_DATA_HOME/Steam/ssfn*": "ssfn/"
+      },
+      "UniqueIdFile": "$XDG_DATA_HOME/Steam/config/loginusers.vdf",
+      "UniqueIdMethod": "REGEX",
+      "UniqueIdRegex": "(?s)\"(\\d{17})\"\\s*\\{[^}]*?\"MostRecent\"\\s+\"1\"",
+      "Category": "Game launchers"
+    },
+    "Chrome": {
+      "Identifiers": [
+        "c",
+        "chrome",
+        "googlechrome"
+      ],
+      "ExeLocationDefault": "/usr/bin/google-chrome",
+      "ExesToEnd": [
+        "chrome"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$XDG_CONFIG_HOME/google-chrome",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Firefox": {
+      "Identifiers": [
+        "f",
+        "firefox",
+        "mozilla"
+      ],
+      "ExeLocationDefault": "/usr/bin/firefox",
+      "ExesToEnd": [
+        "firefox"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "firefox",
+      "ProfileRoot": "$HOME/.mozilla/firefox",
+      "ProfileArg": "-profile {path}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Chromium": {
+      "Identifiers": [
+        "chromium"
+      ],
+      "ExeLocationDefault": "/usr/bin/chromium",
+      "ExesToEnd": [
+        "chromium"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$XDG_CONFIG_HOME/chromium",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Brave": {
+      "Identifiers": [
+        "b",
+        "brave"
+      ],
+      "ExeLocationDefault": "/usr/bin/brave-browser",
+      "ExesToEnd": [
+        "brave"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$XDG_CONFIG_HOME/BraveSoftware/Brave-Browser",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Vivaldi": {
+      "Identifiers": [
+        "v",
+        "vivaldi"
+      ],
+      "ExeLocationDefault": "/usr/bin/vivaldi",
+      "ExesToEnd": [
+        "vivaldi-bin",
+        "vivaldi"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$XDG_CONFIG_HOME/vivaldi",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Microsoft Edge": {
+      "Identifiers": [
+        "e",
+        "edge",
+        "msedge"
+      ],
+      "ExeLocationDefault": "/usr/bin/microsoft-edge",
+      "ExesToEnd": [
+        "msedge"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$XDG_CONFIG_HOME/microsoft-edge",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "LibreWolf": {
+      "Identifiers": [
+        "librewolf"
+      ],
+      "ExeLocationDefault": "/usr/bin/librewolf",
+      "ExesToEnd": [
+        "librewolf"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "firefox",
+      "ProfileRoot": "$HOME/.librewolf",
+      "ProfileArg": "-profile {path}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Waterfox": {
+      "Identifiers": [
+        "waterfox"
+      ],
+      "ExeLocationDefault": "/usr/bin/waterfox",
+      "ExesToEnd": [
+        "waterfox"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "firefox",
+      "ProfileRoot": "$HOME/.waterfox",
+      "ProfileArg": "-profile {path}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Discord": {
+      "Identifiers": [
+        "d",
+        "discord"
+      ],
+      "ExeLocationDefault": "/usr/bin/discord",
+      "ExesToEnd": [
+        "discord"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$XDG_CONFIG_HOME/discord/Local State": "Local State",
+        "$XDG_CONFIG_HOME/discord/Cookies": "Cookies",
+        "$XDG_CONFIG_HOME/discord/settings.json": "settings.json",
+        "$XDG_CONFIG_HOME/discord/Local Storage/leveldb/*": "Local Storage/leveldb/",
+        "$XDG_CONFIG_HOME/discord/Session Storage/*.log": "Session Storage/",
+        "$XDG_CONFIG_HOME/discord/Session Storage/*.ldb": "Session Storage/",
+        "$XDG_CONFIG_HOME/discord/TcNoAccSwitcher-ID.instance": "TcNoAccSwitcher-ID.instance"
+      },
+      "ExitBeforeInteract": true,
+      "UniqueIdFile": "$XDG_CONFIG_HOME/discord/TcNoAccSwitcher-ID.instance",
+      "UniqueIdMethod": "CREATE_ID_FILE",
+      "Category": "Communication"
+    },
+    "Slack": {
+      "Identifiers": [
+        "slack",
+        "slackapp"
+      ],
+      "ExeLocationDefault": "/usr/bin/slack",
+      "ExesToEnd": [
+        "slack"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$XDG_CONFIG_HOME/Slack/storage": "storage",
+        "$XDG_CONFIG_HOME/Slack/Local Storage/leveldb": "Local Storage/leveldb",
+        "$XDG_CONFIG_HOME/Slack/Network": "Network",
+        "$XDG_CONFIG_HOME/Slack/Session Storage": "Session Storage",
+        "$XDG_CONFIG_HOME/Slack/Preferences": "Preferences",
+        "$XDG_CONFIG_HOME/Slack/Cookies": "Cookies",
+        "$XDG_CONFIG_HOME/Slack/settings.json": "settings.json"
+      },
+      "ExitBeforeInteract": true,
+      "Category": "Communication"
+    },
+    "Telegram": {
+      "Identifiers": [
+        "telegram",
+        "telegramdesktop"
+      ],
+      "ExeLocationDefault": "/usr/bin/telegram-desktop",
+      "ExesToEnd": [
+        "telegram-desktop",
+        "Telegram"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$XDG_DATA_HOME/TelegramDesktop/tdata": "tdata"
+      },
+      "AllFilesRequired": true,
+      "ExitBeforeInteract": true,
+      "Category": "Communication"
+    },
+    "Signal": {
+      "Identifiers": [
+        "signal",
+        "signaldesktop"
+      ],
+      "ExeLocationDefault": "/usr/bin/signal-desktop",
+      "ExesToEnd": [
+        "signal-desktop"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$XDG_CONFIG_HOME/Signal/config.json": "config.json",
+        "$XDG_CONFIG_HOME/Signal/db.sqlite": "db.sqlite",
+        "$XDG_CONFIG_HOME/Signal/db.sqlite-wal": "db.sqlite-wal",
+        "$XDG_CONFIG_HOME/Signal/db.sqlite-shm": "db.sqlite-shm",
+        "$XDG_CONFIG_HOME/Signal/sql": "sql",
+        "$XDG_CONFIG_HOME/Signal/attachments.noindex": "attachments.noindex"
+      },
+      "ExitBeforeInteract": true,
+      "Category": "Communication"
+    },
+    "OBS Studio": {
+      "Identifiers": [
+        "obs"
+      ],
+      "ExeLocationDefault": "/usr/bin/obs",
+      "ExesToEnd": [
+        "obs"
+      ],
+      "PathListToClear": [],
+      "LoginFiles": {
+        "$XDG_CONFIG_HOME/obs-studio/global.ini": "global.ini",
+        "$XDG_CONFIG_HOME/obs-studio/basic/*": "basic/",
+        "$XDG_CONFIG_HOME/obs-studio/TcNoAccSwitcher-ID.instance": "TcNoAccSwitcher-ID.instance"
+      },
+      "AllFilesRequired": true,
+      "UniqueIdFile": "$XDG_CONFIG_HOME/obs-studio/TcNoAccSwitcher-ID.instance",
+      "UniqueIdMethod": "CREATE_ID_FILE",
+      "Category": "Creation"
+    },
+    "Spotify": {
+      "Identifiers": [
+        "spotify",
+        "spotifydesktop"
+      ],
+      "ExeLocationDefault": "/usr/bin/spotify",
+      "ExesToEnd": [
+        "spotify"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$XDG_CONFIG_HOME/spotify/prefs": "prefs"
+      },
+      "AllFilesRequired": true,
+      "ExitBeforeInteract": true,
+      "UniqueIdFile": "$XDG_CONFIG_HOME/spotify/prefs",
+      "UniqueIdMethod": "REGEX",
+      "UniqueIdRegex": "autologin.username=\"([^\"]*)\"",
+      "Category": "Media"
+    },
+    "Claude Code": {
+      "Identifiers": [
+        "cc",
+        "claudecode",
+        "claudecodecli"
+      ],
+      "ExeLocationDefault": "$HOME/.local/bin/claude",
+      "ExesToEnd": [],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/.claude/.credentials.json": ".credentials.json"
+      },
+      "UniqueIdFile": "$HOME/.claude/.credentials.json::$.claudeAiOauth.accountUuid",
+      "UniqueIdMethod": "JSON_SELECT_FIRST",
+      "Category": "AI agents"
+    }
+  },
+  "Reference": {}
+}

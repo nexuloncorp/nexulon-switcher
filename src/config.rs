@@ -10,43 +10,107 @@ fn env_path(name: &str, fallback: impl FnOnce() -> PathBuf) -> PathBuf {
     }
 }
 
+/// Read a config file as text, dropping a UTF-8 BOM that Windows editors may
+/// prepend. `serde_json` rejects a leading BOM, which would otherwise reset
+/// hand-edited preferences or platform folders back to their defaults.
+pub fn read_config_text(path: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    Some(match text.strip_prefix('\u{feff}') {
+        Some(rest) => rest.to_string(),
+        None => text,
+    })
+}
+
+#[cfg(windows)]
 pub fn home() -> PathBuf {
     env_path("USERPROFILE", || PathBuf::from(r"C:\Users\Default"))
 }
 
+#[cfg(not(windows))]
+pub fn home() -> PathBuf {
+    env_path("HOME", || PathBuf::from("/tmp"))
+}
+
+#[cfg(windows)]
 pub fn appdata() -> PathBuf {
     env_path("APPDATA", || home().join(r"AppData\Roaming"))
 }
 
+/// Windows Roaming and the XDG config home serve the same purpose: small,
+/// user-owned settings that should follow the account.
+#[cfg(not(windows))]
+pub fn appdata() -> PathBuf {
+    env_path("XDG_CONFIG_HOME", || home().join(".config"))
+}
+
+#[cfg(windows)]
 pub fn localappdata() -> PathBuf {
     env_path("LOCALAPPDATA", || home().join(r"AppData\Local"))
 }
 
+/// Linux's XDG data home is the closest match for LocalAppData: machine-local
+/// app data, caches and browser profiles.
+#[cfg(not(windows))]
+pub fn localappdata() -> PathBuf {
+    env_path("XDG_DATA_HOME", || home().join(".local").join("share"))
+}
+
+#[cfg(windows)]
 pub fn programdata() -> PathBuf {
     env_path("PROGRAMDATA", || PathBuf::from(r"C:\ProgramData"))
 }
 
+#[cfg(not(windows))]
+pub fn programdata() -> PathBuf {
+    PathBuf::from("/usr/share")
+}
+
+#[cfg(windows)]
 pub fn programfiles() -> PathBuf {
     env_path("ProgramFiles", || PathBuf::from(r"C:\Program Files"))
 }
 
+#[cfg(not(windows))]
+pub fn programfiles() -> PathBuf {
+    PathBuf::from("/usr")
+}
+
+#[cfg(windows)]
 pub fn programfiles_x86() -> PathBuf {
     env_path("ProgramFiles(x86)", || PathBuf::from(r"C:\Program Files (x86)"))
+}
+
+#[cfg(not(windows))]
+pub fn programfiles_x86() -> PathBuf {
+    PathBuf::from("/usr")
 }
 
 pub fn documents() -> PathBuf {
     home().join("Documents")
 }
 
+#[cfg(windows)]
 pub fn start_menu_programdata() -> PathBuf {
     programdata().join(r"Microsoft\Windows\Start Menu\Programs")
+}
+
+#[cfg(not(windows))]
+pub fn start_menu_programdata() -> PathBuf {
+    localappdata().join("applications")
 }
 
 /// Everything this app owns lives in one folder, separate from any other
 /// switcher's data. `NEXULON_DATA_DIR` overrides it (used by the sandbox
 /// self-test).
+#[cfg(windows)]
 pub fn data_root() -> PathBuf {
     env_path("NEXULON_DATA_DIR", || appdata().join("Nexulon Switcher"))
+}
+
+/// Linux apps keep state under the XDG data home instead of `~/.config`.
+#[cfg(not(windows))]
+pub fn data_root() -> PathBuf {
+    env_path("NEXULON_DATA_DIR", || localappdata().join("nexulon-switcher"))
 }
 
 /// A previous switcher's data folder, read once during the first-run import.
@@ -76,10 +140,22 @@ pub fn artwork_dir() -> PathBuf {
     data_root().join("Artwork")
 }
 
-/// WebView2 keeps a browser profile on disk. It must live somewhere the user
-/// can write, because a per-machine install sits in `Program Files`.
+/// The WebView keeps a browser profile on disk. It must live somewhere the
+/// user can write, because a per-machine install sits in `Program Files`.
+#[cfg(windows)]
 pub fn webview_data_dir() -> PathBuf {
-    localappdata().join("Nexulon Switcher").join("WebView2")
+    env_path("NEXULON_WEBVIEW_DIR", || {
+        localappdata().join("Nexulon Switcher").join("WebView2")
+    })
+}
+
+/// `NEXULON_WEBVIEW_DIR` keeps screenshot checks and a portable copy from
+/// fighting over the shared browser profile.
+#[cfg(not(windows))]
+pub fn webview_data_dir() -> PathBuf {
+    env_path("NEXULON_WEBVIEW_DIR", || {
+        localappdata().join("nexulon-switcher").join("webview")
+    })
 }
 
 pub fn log_path() -> PathBuf {
@@ -139,7 +215,13 @@ fn copy_dir(source: &Path, target: &Path) {
 }
 
 /// Shipped platform definitions, compiled into the exe as the fallback.
+#[cfg(windows)]
 pub const BUNDLED_PLATFORMS: &str = include_str!("../data/Platforms.default.json");
+
+/// Linux installs use XDG/Unix paths and only include services that exist on
+/// Linux, so a fresh data folder never fills up with Windows-only launchers.
+#[cfg(not(windows))]
+pub const BUNDLED_PLATFORMS: &str = include_str!("../data/Platforms.linux.json");
 
 /// Add platforms that shipped after the user's `Platforms.json` was created.
 ///
@@ -153,7 +235,7 @@ pub fn ensure_platforms() {
         Err(_) => return,
     };
     let path = platforms_json();
-    let existing = std::fs::read_to_string(&path).ok();
+    let existing = read_config_text(&path);
     let mut live: serde_json::Value = existing
         .as_deref()
         .and_then(|text| serde_json::from_str(text).ok())
@@ -244,7 +326,7 @@ fn enable_platforms(ids: &[String]) {
         return;
     }
     let path = window_settings();
-    let Ok(text) = std::fs::read_to_string(&path) else {
+    let Some(text) = read_config_text(&path) else {
         return;
     };
     let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&text) else {
@@ -286,4 +368,23 @@ pub fn is_non_account(entry: &str) -> bool {
         entry.to_ascii_lowercase().as_str(),
         "shortcuts" | "order.json" | "ids.json" | "reg.json"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_config_text;
+
+    #[test]
+    fn config_text_ignores_a_utf8_bom() {
+        let path = std::env::temp_dir().join(format!(
+            "nexulon-bom-{}-{:?}.json",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        std::fs::write(&path, "\u{feff}{\"theme\":\"void\"}").unwrap();
+        let text = read_config_text(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(text, "{\"theme\":\"void\"}");
+        assert!(serde_json::from_str::<serde_json::Value>(&text).is_ok());
+    }
 }

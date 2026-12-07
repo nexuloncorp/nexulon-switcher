@@ -9,12 +9,22 @@
    activity, command palette, modal, toasts.
    ========================================================================== */
 
+const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
+const PATH_SEP = IS_WINDOWS ? '\\' : '/';
+
+function joinPath(base, name) {
+  return `${String(base || '').replace(/[\\/]+$/, '')}${PATH_SEP}${name}`;
+}
+
 const THEMES = [
-  { id: 'circuit', name: 'Cyber Circuit' },
-  { id: 'aurora', name: 'Aurora' },
-  { id: 'ember', name: 'Ember' },
-  { id: 'frost', name: 'Frost' },
-  { id: 'mono', name: 'Mono' }
+  { id: 'circuit', name: 'Cyber Circuit', tone: 'dark' },
+  { id: 'aurora', name: 'Aurora', tone: 'dark' },
+  { id: 'ember', name: 'Ember', tone: 'dark' },
+  { id: 'void', name: 'Void', tone: 'dark' },
+  { id: 'mono', name: 'Mono', tone: 'dark' },
+  { id: 'frost', name: 'Frost', tone: 'light' },
+  { id: 'daylight', name: 'Daylight', tone: 'light' },
+  { id: 'sakura', name: 'Sakura', tone: 'light' }
 ];
 
 const ACCENTS = [
@@ -285,16 +295,18 @@ function syncWindowTheme() {
     const styles = getComputedStyle(document.documentElement);
     const bg = hexColor(styles.getPropertyValue('--bg'), '#060a14');
     const text = hexColor(styles.getPropertyValue('--text'), '#eef3ff');
-    call('window_theme', { bg, text, border: mixHex(bg, '#ffffff', 0.1) }).catch(() => {});
+    const edge = document.documentElement.dataset.tone === 'light' ? '#000000' : '#ffffff';
+    call('window_theme', { bg, text, border: mixHex(bg, edge, 0.1) }).catch(() => {});
   }, 40);
 }
 
 function applyAppearance() {
   const root = document.documentElement;
-  const theme = THEMES.some((entry) => entry.id === state.ui.theme) ? state.ui.theme : 'circuit';
+  const theme = THEMES.find((entry) => entry.id === state.ui.theme) || THEMES[0];
   const accent = ACCENTS.some((entry) => entry.id === state.ui.accent) ? state.ui.accent : 'default';
   const density = state.ui.density === 'compact' ? 'compact' : 'comfortable';
-  root.dataset.theme = theme;
+  root.dataset.theme = theme.id;
+  root.dataset.tone = theme.tone;
   root.dataset.accent = accent;
   root.dataset.density = density;
   root.dataset.motion = state.ui.motion === 'reduced' ? 'reduced' : 'full';
@@ -1093,7 +1105,7 @@ function openAccountMenu(name, anchor) {
     ${account.avatar ? `<button class="pop-item" data-act="avatar-clear">${svgIcon('close')} Remove picture</button>` : ''}
     <button class="pop-item" data-act="cover">${svgIcon('image')} ${account.cover ? 'Change cover…' : 'Add cover…'}</button>
     ${account.cover ? `<button class="pop-item" data-act="cover-clear">${svgIcon('close')} Remove cover</button>` : ''}
-    ${isRiot ? `<button class="pop-item" data-act="valorant">${svgIcon('spark')} Fetch Valorant card…</button>
+    ${isRiot && state.riotSupported ? `<button class="pop-item" data-act="valorant">${svgIcon('spark')} Fetch Valorant card…</button>
     <button class="pop-item" data-act="profile-refresh">${svgIcon('refresh')} Refresh Riot profile…</button>
     ${account.profile ? `<button class="pop-item" data-act="profile">${svgIcon('trophy')} View Riot profile</button>` : ''}` : ''}
     <div class="pop-sep"></div>
@@ -1341,6 +1353,7 @@ const autoPullTimers = new Map();
 /// Riot needs a few seconds after the client starts before its local API
 /// answers, so the pull is deliberately delayed rather than fired immediately.
 function scheduleAutoPull(platform, name, delay = 5000) {
+  if (!state.riotSupported) return;
   if (!/riot/i.test(platform)) return;
   if (state.prefs.autoProfile === false) return;
   const key = `${platform}/${name}`;
@@ -1355,6 +1368,7 @@ function scheduleAutoPull(platform, name, delay = 5000) {
 async function runAutoPull(platform, name, attempt = 0, options = {}) {
   const silent = options.silent === true;
   const force = options.force !== false;
+  if (!state.riotSupported) return;
   if (state.prefs.autoProfile === false) return;
   let status;
   try {
@@ -1412,6 +1426,7 @@ async function runAutoPull(platform, name, attempt = 0, options = {}) {
 /// anything, so the bridge resolves which saved account is signed in. Only that
 /// one is refreshed: reading another account would rotate its saved token.
 function scheduleStartupCheck() {
+  if (!state.riotSupported) return;
   if (state.prefs.autoProfile === false) return;
   setTimeout(async () => {
     if (state.prefs.autoProfile === false) return;
@@ -1963,7 +1978,7 @@ function renderSettings() {
     const backupEnabled = state.prefs.backupEnabled === true;
     const backupDays = Number(state.prefs.backupIntervalDays) || 7;
     const backupKeep = Number(state.prefs.backupKeep) || 7;
-    const backupFolder = state.prefs.backupFolder || `${state.dataRoot}\\Backups`;
+    const backupFolder = state.prefs.backupFolder || joinPath(state.dataRoot, 'Backups');
     const backupLast = Number(state.prefs.backupLast) || 0;
     content = `
       <div>
@@ -1971,8 +1986,8 @@ function renderSettings() {
         <div class="section-card">
           ${toggleRow('Clear old login first', 'Remove stale session files before copying the new one', state.prefs.clearOldLogin !== false, 'pref-clear')}
           ${toggleRow('Start the launcher after switching', 'Launch the game client automatically', state.prefs.startLauncher !== false, 'pref-start')}
-          ${toggleRow('Fetch Riot details automatically', 'Pull rank, level and the player card after a sign-in, and once about 5 seconds after launch', state.prefs.autoProfile !== false, 'pref-auto')}
-          ${toggleRow('Launch at Windows sign-in', 'Start Nexulon Switcher with Windows', state.autostart, 'pref-autostart')}
+          ${state.riotSupported ? toggleRow('Fetch Riot details automatically', 'Pull rank, level and the player card after a sign-in, and once about 5 seconds after launch', state.prefs.autoProfile !== false, 'pref-auto') : ''}
+          ${toggleRow(IS_WINDOWS ? 'Launch at Windows sign-in' : 'Launch at login', IS_WINDOWS ? 'Start Nexulon Switcher with Windows' : 'Start Nexulon Switcher when you sign in', state.autostart, 'pref-autostart')}
         </div>
       </div>
       <div>
@@ -2036,13 +2051,18 @@ function renderSettings() {
     content = `
       <div>
         <h3 class="section-title">Theme</h3>
-        <div class="theme-grid">
-          ${THEMES.map((theme) => `
-            <button class="theme-card ${state.ui.theme === theme.id ? 'active' : ''}" data-theme-choice="${theme.id}">
-              <span class="theme-preview ${theme.id}"></span><span>${theme.name}</span>
-            </button>
-          `).join('')}
-        </div>
+        ${['dark', 'light'].map((tone) => `
+          <div class="theme-group">
+            <h4 class="theme-group-label">${tone === 'dark' ? 'Dark' : 'Light'}</h4>
+            <div class="theme-grid">
+              ${THEMES.filter((theme) => theme.tone === tone).map((theme) => `
+                <button class="theme-card ${state.ui.theme === theme.id ? 'active' : ''}" data-theme-choice="${theme.id}">
+                  <span class="theme-preview ${theme.id}"></span><span>${theme.name}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
       </div>
       <div>
         <h3 class="section-title">Accent</h3>
@@ -2886,6 +2906,7 @@ async function boot() {
     state.autostart = Boolean(data.autostart);
     state.version = data.version || '';
     state.dataRoot = data.dataRoot || '';
+    state.riotSupported = data.riotSupported === true;
     state.logPath = data.logPath || '';
     state.platforms = data.platforms || [];
     state.logo = data.logo || '';

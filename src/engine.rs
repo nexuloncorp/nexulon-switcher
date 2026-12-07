@@ -19,7 +19,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
+
+#[cfg(windows)]
 use winreg::enums::{HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS};
+#[cfg(windows)]
 use winreg::{HKEY, RegKey};
 
 use crate::config;
@@ -85,6 +88,10 @@ pub fn expand(path: &str, platform: Option<&Platform>) -> String {
         return String::new();
     }
     let mut text = path.to_string();
+    if text == "~" || text.starts_with("~/") || text.starts_with("~\\") {
+        let home = config::home().display().to_string();
+        text = format!("{home}{}", &text[1..]);
+    }
     if let Some(platform) = platform {
         let folder = platform.folder_path();
         let folder = if folder.is_empty() {
@@ -109,6 +116,52 @@ pub fn expand(path: &str, platform: Option<&Platform>) -> String {
 }
 
 fn replace_vars(text: &str) -> String {
+    // `$HOME` / `${HOME}` are common in hand-written Unix definitions. Resolve
+    // them before the `%Name%` pass so both spellings work on Linux.
+    let mut text = text.to_string();
+    if text.contains('$') {
+        let chars: Vec<char> = text.chars().collect();
+        let mut out = String::with_capacity(text.len());
+        let mut i = 0;
+        while i < chars.len() {
+            if chars[i] == '$' {
+                let (name, end) = if chars.get(i + 1) == Some(&'{') {
+                    match chars[i + 2..].iter().position(|c| *c == '}') {
+                        Some(offset) => (
+                            chars[i + 2..i + 2 + offset].iter().collect::<String>(),
+                            i + offset + 3,
+                        ),
+                        None => (String::new(), i + 1),
+                    }
+                } else {
+                    let start = i + 1;
+                    let mut end = start;
+                    while end < chars.len()
+                        && (chars[end].is_ascii_alphanumeric() || chars[end] == '_')
+                    {
+                        end += 1;
+                    }
+                    (chars[start..end].iter().collect::<String>(), end)
+                };
+                if !name.is_empty() {
+                    let known = match name.as_str() {
+                        "HOME" => Some(config::home().display().to_string()),
+                        "XDG_CONFIG_HOME" => Some(config::appdata().display().to_string()),
+                        "XDG_DATA_HOME" => Some(config::localappdata().display().to_string()),
+                        _ => std::env::var(&name).ok(),
+                    };
+                    if let Some(value) = known {
+                        out.push_str(&value);
+                        i = end;
+                        continue;
+                    }
+                }
+            }
+            out.push(chars[i]);
+            i += 1;
+        }
+        text = out;
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
@@ -148,14 +201,21 @@ fn has_wildcard(path: &str) -> bool {
     path.contains('*') || path.contains('?')
 }
 
+/// Map a package-relative destination onto the host filesystem. Definitions
+/// use both Windows and Unix separators, so split on either instead of baking
+/// in one platform's path rules.
 fn dest_path(account: &Path, dest: &str) -> PathBuf {
-    let cleaned = dest.replace('/', "\\");
-    let trimmed = cleaned.trim_matches('\\');
-    if trimmed.is_empty() {
-        account.to_path_buf()
-    } else {
-        account.join(trimmed)
+    let mut path = account.to_path_buf();
+    for part in dest
+        .split(['/', '\\'])
+        .filter(|part| !part.is_empty() && *part != ".")
+    {
+        if part == ".." {
+            continue;
+        }
+        path.push(part);
     }
+    path
 }
 
 // ---------------------------------------------------------------------------
@@ -165,6 +225,7 @@ pub fn is_reg_spec(spec: &str) -> bool {
     spec.len() >= 4 && spec[..4].eq_ignore_ascii_case("REG:")
 }
 
+#[cfg(windows)]
 fn reg_root(name: &str) -> Option<HKEY> {
     Some(match name.to_ascii_uppercase().as_str() {
         "HKCU" | "HKEY_CURRENT_USER" => HKEY_CURRENT_USER,
@@ -175,6 +236,7 @@ fn reg_root(name: &str) -> Option<HKEY> {
     })
 }
 
+#[cfg(windows)]
 fn reg_parts(spec: &str) -> Option<(HKEY, String, String)> {
     let body = if is_reg_spec(spec) { &spec[4..] } else { spec };
     let (root_name, rest) = body.split_once('\\')?;
@@ -186,6 +248,7 @@ fn reg_parts(spec: &str) -> Option<(HKEY, String, String)> {
     Some((root, key_path.to_string(), value_name.to_string()))
 }
 
+#[cfg(windows)]
 pub fn read_reg(spec: &str) -> Option<String> {
     let (root, key_path, value_name) = reg_parts(spec)?;
     let key = RegKey::predef(root).open_subkey(&key_path).ok()?;
@@ -200,6 +263,12 @@ pub fn read_reg(spec: &str) -> Option<String> {
         .map(|raw| raw.bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+#[cfg(not(windows))]
+pub fn read_reg(_: &str) -> Option<String> {
+    None
+}
+
+#[cfg(windows)]
 pub fn write_reg(spec: &str, value: &str) -> bool {
     let Some((root, key_path, value_name)) = reg_parts(spec) else {
         return false;
@@ -210,6 +279,12 @@ pub fn write_reg(spec: &str, value: &str) -> bool {
     }
 }
 
+#[cfg(not(windows))]
+pub fn write_reg(_: &str, _: &str) -> bool {
+    false
+}
+
+#[cfg(windows)]
 pub fn delete_reg(spec: &str) -> bool {
     let Some((root, key_path, value_name)) = reg_parts(spec) else {
         return false;
@@ -218,6 +293,11 @@ pub fn delete_reg(spec: &str) -> bool {
         Ok(key) => key.delete_value(&value_name).is_ok(),
         Err(_) => false,
     }
+}
+
+#[cfg(not(windows))]
+pub fn delete_reg(_: &str) -> bool {
+    false
 }
 
 // ---------------------------------------------------------------------------
@@ -526,11 +606,15 @@ fn chrome_profiles(root: &Path) -> Vec<(String, String)> {
 }
 
 fn firefox_profiles(root: &Path) -> Vec<(String, String)> {
-    // `profiles.ini` sits one level above the `Profiles` folder.
-    let ini = root
-        .parent()
-        .map(|parent| parent.join("profiles.ini"))
-        .unwrap_or_else(|| root.join("profiles.ini"));
+    // Windows keeps profiles under `Profiles/`, so `profiles.ini` is one level
+    // up. Linux and Waterfox put both in the same folder.
+    let ini = if root.join("profiles.ini").is_file() {
+        root.join("profiles.ini")
+    } else {
+        root.parent()
+            .map(|parent| parent.join("profiles.ini"))
+            .unwrap_or_else(|| root.join("profiles.ini"))
+    };
     let mut items: Vec<(String, String)> = Vec::new();
     if let Ok(text) = fs::read_to_string(&ini) {
         let mut name = String::new();
@@ -583,11 +667,29 @@ fn profile_args(template: &str, folder: &str, path: &str) -> Vec<String> {
         .collect()
 }
 
-fn launch_profile(platform: &Platform, folder: &str) -> Option<String> {
+/// Start a launcher in its own process group so quitting the switcher leaves
+/// the game or browser running.
+#[cfg(windows)]
+fn detach(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     const DETACHED_PROCESS: u32 = 0x0000_0008;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+}
 
+#[cfg(unix)]
+fn detach(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: `setsid` only touches the child between fork and exec.
+    unsafe {
+        command.pre_exec(|| {
+            libc::setsid();
+            Ok(())
+        });
+    }
+}
+
+fn launch_profile(platform: &Platform, folder: &str) -> Option<String> {
     let exe = platform.exe_path();
     if exe.is_empty() || !Path::new(&exe).is_file() {
         log(&format!("launcher not found for {}: {exe}", platform.name));
@@ -605,7 +707,7 @@ fn launch_profile(platform: &Platform, folder: &str) -> Option<String> {
     if let Some(parent) = Path::new(&exe).parent() {
         command.current_dir(parent);
     }
-    command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    detach(&mut command);
     match command.spawn() {
         Ok(_) => Some(exe),
         Err(error) => {
@@ -955,7 +1057,7 @@ pub fn copy_out(platform: &Platform, target: &Path) -> Vec<String> {
         if source.is_dir() {
             let _ = copy_tree_into(source, &dest_dir);
         } else if source.is_file() {
-            if dest.replace('/', "\\").ends_with('\\') {
+            if dest.ends_with('/') || dest.ends_with('\\') {
                 let name = source
                     .file_name()
                     .map(PathBuf::from)
@@ -1114,6 +1216,7 @@ pub fn clear_login_files(platform: &Platform) -> Vec<String> {
 // ---------------------------------------------------------------------------
 // processes
 // ---------------------------------------------------------------------------
+#[cfg(windows)]
 fn taskkill(exe: &str, force: bool) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -1125,8 +1228,81 @@ fn taskkill(exe: &str, force: bool) {
     let _ = command.output();
 }
 
+/// Normalized process name: drop a path and a trailing `.exe`, then lowercase.
+/// Linux definitions use bare names, while a package written on Windows may
+/// still say `Discord.exe`.
+#[cfg(not(windows))]
+fn image_key(name: &str) -> String {
+    let base = Path::new(name)
+        .file_name()
+        .map(|value| value.to_string_lossy().to_string())
+        .unwrap_or_else(|| name.to_string());
+    let base = base.to_ascii_lowercase();
+    base.strip_suffix(".exe").unwrap_or(&base).to_string()
+}
+
+/// PIDs whose `comm` or executable basename matches `exe` exactly.
+#[cfg(not(windows))]
+fn pids_for(exe: &str) -> Vec<i32> {
+    let wanted = image_key(exe);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for entry in entries.filter_map(Result::ok) {
+        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<i32>().ok())
+        else {
+            continue;
+        };
+        let mut matched = fs::read_to_string(entry.path().join("comm"))
+            .map(|name| image_key(name.trim()) == wanted)
+            .unwrap_or(false);
+        if !matched {
+            matched = fs::read_link(entry.path().join("exe"))
+                .ok()
+                .and_then(|path| {
+                    path.file_name()
+                        .map(|name| image_key(&name.to_string_lossy()) == wanted)
+                })
+                .unwrap_or(false);
+        }
+        if matched {
+            found.push(pid);
+        }
+    }
+    found
+}
+
+#[cfg(not(windows))]
+fn taskkill(exe: &str, force: bool) {
+    let signal = if force { libc::SIGKILL } else { libc::SIGTERM };
+    for pid in pids_for(exe) {
+        // SAFETY: `pid` came from /proc and `kill` only signals that process.
+        unsafe {
+            libc::kill(pid, signal);
+        }
+    }
+}
+
+/// Give a politely terminated app a moment to shut down and flush its caches
+/// before the caller escalates to SIGKILL.
+#[cfg(not(windows))]
+fn wait_for_exit(exe: &str, timeout_ms: u64) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+    while std::time::Instant::now() < deadline {
+        if pids_for(exe).is_empty() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(75));
+    }
+}
+
 /// Image names from `exes` that still have a live process, matched on the
-/// quoted name so `VALORANT.exe` never matches `VALORANT-Win64-Shipping.exe`.
+/// whole name so `VALORANT.exe` never matches `VALORANT-Win64-Shipping.exe`.
+#[cfg(windows)]
 fn running_among(exes: &[String]) -> Vec<String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -1144,6 +1320,38 @@ fn running_among(exes: &[String]) -> Vec<String> {
         .collect()
 }
 
+#[cfg(not(windows))]
+fn running_among(exes: &[String]) -> Vec<String> {
+    exes.iter()
+        .filter(|exe| !pids_for(exe).is_empty())
+        .cloned()
+        .collect()
+}
+
+/// Whether a single image is running. Riot's optional player-card fetch uses
+/// this to decide between its local API and a token refresh.
+#[cfg(windows)]
+pub fn process_running(image: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let filter = format!("IMAGENAME eq {image}");
+    let Ok(output) = Command::new("tasklist")
+        .args(["/FI", &filter, "/NH", "/FO", "CSV"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    else {
+        return false;
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .to_ascii_lowercase()
+        .contains(&image.to_ascii_lowercase())
+}
+
+#[cfg(not(windows))]
+pub fn process_running(image: &str) -> bool {
+    !pids_for(image).is_empty()
+}
+
 /// End every process the platform lists and return the ones that survived.
 ///
 /// A running game is its own binary, separate from the launcher, so a switch
@@ -1156,6 +1364,8 @@ pub fn kill_processes(platform: &Platform, method: &str) -> Vec<String> {
             taskkill(exe, true);
         } else {
             taskkill(exe, false);
+            #[cfg(not(windows))]
+            wait_for_exit(exe, 1500);
             taskkill(exe, true);
         }
     }
@@ -1174,10 +1384,6 @@ pub fn kill_processes(platform: &Platform, method: &str) -> Vec<String> {
 }
 
 pub fn launch(platform: &Platform) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    const DETACHED_PROCESS: u32 = 0x0000_0008;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-
     let exe = platform.exe_path();
     if exe.is_empty() || !Path::new(&exe).is_file() {
         log(&format!("launcher not found for {}: {exe}", platform.name));
@@ -1190,7 +1396,7 @@ pub fn launch(platform: &Platform) -> Option<String> {
     if let Some(parent) = Path::new(&exe).parent() {
         command.current_dir(parent);
     }
-    command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    detach(&mut command);
     match command.spawn() {
         Ok(_) => Some(exe),
         Err(error) => {

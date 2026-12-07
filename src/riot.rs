@@ -20,7 +20,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use base64::Engine as _;
 use serde_json::{Value, json};
@@ -235,24 +234,10 @@ fn read_session() -> Result<Session, String> {
     })
 }
 
-fn process_running(image: &str) -> bool {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let filter = format!("IMAGENAME eq {image}");
-    let Ok(output) = Command::new("tasklist")
-        .args(["/FI", &filter, "/NH", "/FO", "CSV"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-    else {
-        return false;
-    };
-    String::from_utf8_lossy(&output.stdout)
-        .to_ascii_lowercase()
-        .contains(&image.to_ascii_lowercase())
-}
-
 fn riot_running() -> bool {
-    RIOT_PROCESSES.iter().any(|image| process_running(image))
+    RIOT_PROCESSES
+        .iter()
+        .any(|image| crate::engine::process_running(image))
 }
 
 /// Whether a card can be fetched right now, without touching any token.

@@ -16,8 +16,17 @@ rust-embed = "8"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
 tao = "0.37.2"
-winreg = "0.56.0"
 wry = "0.57.1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56.0"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
 
 [build-dependencies]
 embed-resource = "3.0.12"

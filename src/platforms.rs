@@ -163,7 +163,7 @@ impl Platform {
 
     pub fn settings(&self) -> Map<String, Value> {
         let mut defaults = default_settings();
-        if let Ok(text) = std::fs::read_to_string(self.settings_path()) {
+        if let Some(text) = config::read_config_text(&self.settings_path()) {
             if let Ok(Value::Object(stored)) = serde_json::from_str::<Value>(&text) {
                 for (k, v) in stored {
                     defaults.insert(k, v);
@@ -240,8 +240,7 @@ impl Book {
     pub fn load() -> Self {
         config::ensure_platforms();
         let live = config::platforms_json();
-        let text = std::fs::read_to_string(&live)
-            .ok()
+        let text = config::read_config_text(&live)
             .filter(|t| serde_json::from_str::<Value>(t).is_ok())
             .unwrap_or_else(|| config::BUNDLED_PLATFORMS.to_string());
 
@@ -257,8 +256,7 @@ impl Book {
             })
             .unwrap_or_default();
 
-        let window = std::fs::read_to_string(config::window_settings())
-            .ok()
+        let window = config::read_config_text(&config::window_settings())
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
             .unwrap_or(Value::Null);
 

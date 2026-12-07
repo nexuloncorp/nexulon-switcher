@@ -65,7 +65,7 @@ fn load_prefs() -> Map<String, Value> {
     prefs.insert("backupKeep".into(), json!(7));
     prefs.insert("backupLast".into(), json!(0));
     prefs.insert("ui".into(), json!({}));
-    if let Ok(text) = std::fs::read_to_string(prefs_path()) {
+    if let Some(text) = config::read_config_text(&prefs_path()) {
         if let Ok(Value::Object(stored)) = serde_json::from_str::<Value>(&text) {
             for (key, value) in stored {
                 if prefs.contains_key(&key) {
@@ -127,6 +127,7 @@ fn prefs_payload() -> Value {
 // ---------------------------------------------------------------------------
 // scheduled session backups
 // ---------------------------------------------------------------------------
+#[cfg(windows)]
 #[repr(C)]
 struct LocalTime {
     year: u16,
@@ -139,11 +140,13 @@ struct LocalTime {
     milliseconds: u16,
 }
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetLocalTime(time: *mut LocalTime);
 }
 
+#[cfg(windows)]
 fn backup_stamp() -> String {
     let mut time = LocalTime {
         year: 0,
@@ -160,6 +163,67 @@ fn backup_stamp() -> String {
         "{:04}-{:02}-{:02} {:02}-{:02}-{:02}",
         time.year, time.month, time.day, time.hour, time.minute, time.second
     )
+}
+
+/// Local wall-clock stamp for scheduled backup names.
+#[cfg(not(windows))]
+fn backup_stamp() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs() as libc::time_t)
+        .unwrap_or(0);
+    let mut out = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: `localtime_r` writes one `tm` into the supplied pointer.
+    let filled = unsafe { libc::localtime_r(&seconds, out.as_mut_ptr()) };
+    if filled.is_null() {
+        return seconds.to_string();
+    }
+    let time = unsafe { out.assume_init() };
+    format!(
+        "{:04}-{:02}-{:02} {:02}-{:02}-{:02}",
+        time.tm_year + 1900,
+        time.tm_mon + 1,
+        time.tm_mday,
+        time.tm_hour,
+        time.tm_min,
+        time.tm_sec
+    )
+}
+
+#[cfg(windows)]
+fn open_in_shell(path: &Path) -> Result<(), String> {
+    std::process::Command::new("explorer")
+        .arg(path.display().to_string())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(not(windows))]
+fn open_in_shell(path: &Path) -> Result<(), String> {
+    std::process::Command::new("xdg-open")
+        .arg(path.display().to_string())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open {}: {error}", path.display()))
+}
+
+#[cfg(windows)]
+fn open_document(path: &Path) -> Result<(), String> {
+    std::process::Command::new("notepad")
+        .arg(path.display().to_string())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(not(windows))]
+fn open_document(path: &Path) -> Result<(), String> {
+    std::process::Command::new("xdg-open")
+        .arg(path.display().to_string())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open {}: {error}", path.display()))
 }
 
 fn now_seconds() -> u64 {
@@ -310,19 +374,19 @@ fn backup_folder_pick() -> Result<Value, String> {
 fn backup_open() -> Result<Value, String> {
     let folder = backup_folder(&load_prefs());
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
-    std::process::Command::new("explorer")
-        .arg(folder.display().to_string())
-        .spawn()
-        .map_err(|error| error.to_string())?;
+    open_in_shell(&folder)?;
     Ok(json!({ "path": folder.display().to_string() }))
 }
 
 // ---------------------------------------------------------------------------
 // launch-at-login (per-user Run key, no elevation needed)
 // ---------------------------------------------------------------------------
+#[cfg(windows)]
 const AUTOSTART_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(windows)]
 const AUTOSTART_NAME: &str = "Nexulon Switcher";
 
+#[cfg(windows)]
 fn autostart_enabled() -> bool {
     use winreg::RegKey;
     use winreg::enums::HKEY_CURRENT_USER;
@@ -332,6 +396,7 @@ fn autostart_enabled() -> bool {
         .is_ok()
 }
 
+#[cfg(windows)]
 fn set_autostart(enabled: bool) -> Result<Value, String> {
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
@@ -352,6 +417,50 @@ fn set_autostart(enabled: bool) -> Result<Value, String> {
         }
     }
     Ok(json!({ "enabled": enabled }))
+}
+
+/// Linux follows the XDG autostart spec: one .desktop file in the user's
+/// config home, no registry and no elevation.
+#[cfg(not(windows))]
+fn autostart_file() -> PathBuf {
+    config::appdata()
+        .join("autostart")
+        .join("nexulon-switcher.desktop")
+}
+
+#[cfg(not(windows))]
+fn autostart_enabled() -> bool {
+    autostart_file().is_file()
+}
+
+#[cfg(not(windows))]
+fn set_autostart(enabled: bool) -> Result<Value, String> {
+    let path = autostart_file();
+    if !enabled {
+        match std::fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+        return Ok(json!({ "enabled": false }));
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let quoted = exe.display().to_string().replace('\\', "\\\\").replace('"', "\\\"");
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let desktop = format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Name=Nexulon Switcher\n\
+         Comment=Switch accounts for game launchers, browsers and desktop apps\n\
+         Exec=\"{quoted}\"\n\
+         Terminal=false\n\
+         X-GNOME-Autostart-enabled=true\n\
+         Categories=Utility;\n"
+    );
+    std::fs::write(&path, desktop).map_err(|e| e.to_string())?;
+    Ok(json!({ "enabled": true }))
 }
 
 fn autostart(params: &Value) -> Result<Value, String> {
@@ -893,19 +1002,31 @@ fn auto_detect(params: &Value) -> Result<Value, String> {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
+    #[cfg(windows)]
     let mut roots = vec![
         config::programfiles(),
         config::programfiles_x86(),
         config::localappdata(),
         config::appdata(),
     ];
+    #[cfg(windows)]
     for drive in ["C:", "D:", "E:", "F:", "G:", "H:", "I:", "J:"] {
         roots.push(Path::new(drive).to_path_buf());
     }
+    #[cfg(not(windows))]
+    let mut roots = vec![
+        Path::new("/usr/bin").to_path_buf(),
+        Path::new("/usr/local/bin").to_path_buf(),
+        Path::new("/opt").to_path_buf(),
+        Path::new("/usr/lib").to_path_buf(),
+        config::localappdata().join("bin"),
+        config::localappdata().join("applications"),
+        config::home().join(".local").join("bin"),
+    ];
     if exe_name.is_empty() {
         return Ok(json!({ "folder": "", "found": false }));
     }
-    for root in roots {
+    for root in roots.drain(..) {
         if let Some(found) = find_file(&root, &exe_name, 3) {
             let folder = found
                 .parent()
@@ -922,6 +1043,9 @@ fn find_file(root: &Path, exe_name: &str, depth: usize) -> Option<std::path::Pat
     if depth == 0 {
         return None;
     }
+    if root.join(exe_name).is_file() {
+        return Some(root.join(exe_name));
+    }
     let entries = std::fs::read_dir(root).ok()?;
     let mut dirs = Vec::new();
     for entry in entries.filter_map(Result::ok) {
@@ -932,7 +1056,18 @@ fn find_file(root: &Path, exe_name: &str, depth: usize) -> Option<std::path::Pat
             // Skip noisy system trees.
             if matches!(
                 name.as_str(),
-                "windows" | "winsxs" | "system32" | "node_modules" | "$recycle.bin" | "temp"
+                "windows"
+                    | "winsxs"
+                    | "system32"
+                    | "node_modules"
+                    | "$recycle.bin"
+                    | "temp"
+                    | "proc"
+                    | "sys"
+                    | "dev"
+                    | "run"
+                    | "snap"
+                    | "cache"
             ) {
                 continue;
             }
@@ -966,10 +1101,7 @@ fn reveal(params: &Value) -> Result<Value, String> {
     if !target.exists() {
         return Err("That folder does not exist yet.".into());
     }
-    std::process::Command::new("explorer")
-        .arg(target.display().to_string())
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    open_in_shell(&target)?;
     Ok(json!({ "ok": true }))
 }
 
@@ -980,10 +1112,7 @@ fn log() -> Value {
 fn open_data() -> Result<Value, String> {
     let path = config::data_root();
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
-    std::process::Command::new("explorer")
-        .arg(path.display().to_string())
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    open_in_shell(&path)?;
     Ok(json!({ "ok": true }))
 }
 
@@ -995,10 +1124,7 @@ fn open_log() -> Result<Value, String> {
     if !path.exists() {
         let _ = std::fs::write(&path, "");
     }
-    std::process::Command::new("notepad")
-        .arg(path.display().to_string())
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    open_document(&path)?;
     Ok(json!({ "ok": true }))
 }
 
@@ -1016,6 +1142,7 @@ pub fn dispatch(method: &str, params: &Value) -> Result<Value, String> {
             "prefs": prefs_payload(),
             "autostart": autostart_enabled(),
             "version": env!("CARGO_PKG_VERSION"),
+            "riotSupported": cfg!(windows),
             "logo": crate::assets::logo_data_uri(),
             "mark": crate::assets::mark_data_uri(),
             "wordmark": crate::assets::wordmark_data_uri(),
