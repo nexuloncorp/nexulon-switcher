@@ -38,9 +38,15 @@ pub fn appdata() -> PathBuf {
 
 /// Windows Roaming and the XDG config home serve the same purpose: small,
 /// user-owned settings that should follow the account.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn appdata() -> PathBuf {
     env_path("XDG_CONFIG_HOME", || home().join(".config"))
+}
+
+/// macOS keeps both settings and support files under Application Support.
+#[cfg(target_os = "macos")]
+pub fn appdata() -> PathBuf {
+    home().join("Library").join("Application Support")
 }
 
 #[cfg(windows)]
@@ -50,9 +56,14 @@ pub fn localappdata() -> PathBuf {
 
 /// Linux's XDG data home is the closest match for LocalAppData: machine-local
 /// app data, caches and browser profiles.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn localappdata() -> PathBuf {
     env_path("XDG_DATA_HOME", || home().join(".local").join("share"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn localappdata() -> PathBuf {
+    home().join("Library").join("Application Support")
 }
 
 #[cfg(windows)]
@@ -60,9 +71,14 @@ pub fn programdata() -> PathBuf {
     env_path("PROGRAMDATA", || PathBuf::from(r"C:\ProgramData"))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn programdata() -> PathBuf {
     PathBuf::from("/usr/share")
+}
+
+#[cfg(target_os = "macos")]
+pub fn programdata() -> PathBuf {
+    PathBuf::from("/Library/Application Support")
 }
 
 #[cfg(windows)]
@@ -70,9 +86,14 @@ pub fn programfiles() -> PathBuf {
     env_path("ProgramFiles", || PathBuf::from(r"C:\Program Files"))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn programfiles() -> PathBuf {
     PathBuf::from("/usr")
+}
+
+#[cfg(target_os = "macos")]
+pub fn programfiles() -> PathBuf {
+    PathBuf::from("/Applications")
 }
 
 #[cfg(windows)]
@@ -80,9 +101,14 @@ pub fn programfiles_x86() -> PathBuf {
     env_path("ProgramFiles(x86)", || PathBuf::from(r"C:\Program Files (x86)"))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn programfiles_x86() -> PathBuf {
     PathBuf::from("/usr")
+}
+
+#[cfg(target_os = "macos")]
+pub fn programfiles_x86() -> PathBuf {
+    PathBuf::from("/Applications")
 }
 
 pub fn documents() -> PathBuf {
@@ -94,9 +120,14 @@ pub fn start_menu_programdata() -> PathBuf {
     programdata().join(r"Microsoft\Windows\Start Menu\Programs")
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn start_menu_programdata() -> PathBuf {
     localappdata().join("applications")
+}
+
+#[cfg(target_os = "macos")]
+pub fn start_menu_programdata() -> PathBuf {
+    home().join("Applications")
 }
 
 /// Everything this app owns lives in one folder, separate from any other
@@ -108,9 +139,17 @@ pub fn data_root() -> PathBuf {
 }
 
 /// Linux apps keep state under the XDG data home instead of `~/.config`.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn data_root() -> PathBuf {
     env_path("NEXULON_DATA_DIR", || localappdata().join("nexulon-switcher"))
+}
+
+/// macOS apps keep their support folder under `~/Library/Application Support`.
+#[cfg(target_os = "macos")]
+pub fn data_root() -> PathBuf {
+    env_path("NEXULON_DATA_DIR", || {
+        appdata().join("Nexulon Switcher")
+    })
 }
 
 /// A previous switcher's data folder, read once during the first-run import.
@@ -151,10 +190,17 @@ pub fn webview_data_dir() -> PathBuf {
 
 /// `NEXULON_WEBVIEW_DIR` keeps screenshot checks and a portable copy from
 /// fighting over the shared browser profile.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub fn webview_data_dir() -> PathBuf {
     env_path("NEXULON_WEBVIEW_DIR", || {
         localappdata().join("nexulon-switcher").join("webview")
+    })
+}
+
+#[cfg(target_os = "macos")]
+pub fn webview_data_dir() -> PathBuf {
+    env_path("NEXULON_WEBVIEW_DIR", || {
+        localappdata().join("Nexulon Switcher").join("WebView")
     })
 }
 
@@ -220,8 +266,12 @@ pub const BUNDLED_PLATFORMS: &str = include_str!("../data/Platforms.default.json
 
 /// Linux installs use XDG/Unix paths and only include services that exist on
 /// Linux, so a fresh data folder never fills up with Windows-only launchers.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub const BUNDLED_PLATFORMS: &str = include_str!("../data/Platforms.linux.json");
+
+/// The macOS pack uses Application Support paths and the matching app bundles.
+#[cfg(target_os = "macos")]
+pub const BUNDLED_PLATFORMS: &str = include_str!("../data/Platforms.macos.json");
 
 /// Add platforms that shipped after the user's `Platforms.json` was created.
 ///

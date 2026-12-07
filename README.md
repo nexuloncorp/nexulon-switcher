@@ -7,25 +7,26 @@
 [![build](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml/badge.svg)](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml)
 
 A native desktop account switcher for game launchers, browsers and desktop
-apps, written in Rust and built for **Windows and Linux**. It keeps the habit
-that matters — **double-click an account to sign in** — in one small, fast app
-with its own look.
+apps, written in Rust and built for **Windows, Linux and macOS**. It keeps the
+habit that matters — **double-click an account to sign in** — in one small, fast
+app with its own look.
 
 - One small executable, built in Rust. The window is a native desktop window
-  hosting Microsoft Edge **WebView2** on Windows and **WebKitGTK** on Linux;
-  the page, styles and scripts are compiled into the exe, so there is no local
-  web server and no loose web files.
+  hosting Microsoft Edge **WebView2** on Windows, **WebKitGTK** on Linux and the
+  system **WKWebView** on macOS; the page, styles and scripts are compiled into
+  the exe, so there is no local web server and no loose web files.
 - **Double-click an account** to sign in. There is no separate Login button.
 - Platform launchers live in the top bar. By default they collapse into one
   **folder chip per category** — **Launchers**, **Games**, **Browsers**, **AI**,
   **Chat**, **Cloud**, **Creation**, **Media** and **Other** — so 45 services
   fit without a long sideways scroll. Click a folder to pick a service, or turn
   the folders off in Settings → Platforms to get the flat chip strip back.
-- **45 services out of the box on Windows** and **16 on Linux**: game launchers
-  and games, browsers (Chrome, Edge, Firefox, Brave, Vivaldi, Chromium,
-  LibreWolf, Waterfox, plus Chrome Beta and Canary on Windows), AI agents
-  (Claude Code, Claude Desktop, ChatGPT), communication (Discord, Slack, Teams,
-  Telegram, Signal), productivity (Notion), media (Spotify) and more.
+- **45 services out of the box on Windows**, **16 on Linux** and **15 on
+  macOS**: game launchers and games, browsers (Chrome, Edge, Firefox, Brave,
+  Vivaldi, Chromium, LibreWolf, Waterfox, plus Chrome Beta and Canary on
+  Windows), AI agents (Claude Code, Claude Desktop, ChatGPT), communication
+  (Discord, Slack, Teams, Telegram, Signal), productivity (Notion), media
+  (Spotify) and more.
 - Browsers are switched by **opening a chosen profile** instead of copying
   gigabytes of profile data into the app's data folder.
 - Every account can carry its own **avatar and card cover**. For Riot accounts
@@ -61,9 +62,10 @@ with its own look.
 
 | | |
 | --- | --- |
-| OS | Windows 10 or Windows 11 (64-bit), or Linux on x86_64 |
+| OS | Windows 10 or Windows 11 (64-bit), Linux on x86_64, or macOS 11+ on Apple silicon or Intel |
 | Windows runtime | Microsoft Edge WebView2 (Evergreen). The installer wraps an MSI that bundles the WebView2 bootstrapper and installs it silently when the machine lacks it. Windows 11 already ships it. |
 | Linux runtime | WebKitGTK 4.1 and GTK 3, usually already installed by the distribution |
+| macOS runtime | The system WKWebView; no separate runtime to install |
 | Portable exe | No installer, no admin |
 | Setup.exe | Per-machine install to `C:\Program Files`, one UAC prompt |
 
@@ -137,6 +139,46 @@ Linux data lives in XDG folders instead of `%APPDATA%`:
 
 `NEXULON_DATA_DIR` overrides the Linux data root exactly like it does on
 Windows.
+
+### macOS
+
+The release download is a universal `.app` bundle. Move **Nexulon Switcher.app**
+to Applications and double-click it. The bundle is ad-hoc signed, not notarized,
+so on first launch right-click → **Open** (or allow it in System Settings →
+Privacy & Security).
+
+The macOS build keeps the same switching, package, backup and appearance
+features, with platform-native replacements for the Windows pieces:
+
+- **WKWebView** hosts the window instead of WebView2.
+- The system **NSOpenPanel / NSSavePanel** powers the image, `.nexulon` and
+  folder pickers.
+- Process control reads the process table with `ps` and signals the matching
+  PID instead of using `tasklist` / `taskkill`.
+- **Launch at login** writes
+  `~/Library/LaunchAgents/com.nexuloncorp.nexulon-switcher.plist` instead of a
+  registry value.
+- `open` opens folders and the log file instead of Explorer and Notepad.
+
+The bundled macOS pack covers Steam, the same eight Chromium/Firefox browsers,
+Discord, Slack, Signal, OBS Studio, Spotify and Claude Desktop. Browser profiles
+come from `~/Library/Application Support/...`; services that have no macOS
+desktop app stay out of the pack. Claude Code is also left out because macOS
+keeps its credentials in the Keychain rather than a file the switcher can copy.
+
+The Riot Client integrations are Windows-only and are hidden on macOS, as they
+are on Linux.
+
+macOS data lives in:
+
+| Path | Contents |
+| --- | --- |
+| `~/Library/Application Support/Nexulon Switcher` | saved logins, settings, packages and artwork |
+| `~/Library/LaunchAgents/com.nexuloncorp.nexulon-switcher.plist` | optional start-at-login agent |
+| `~/Library/Application Support/...` | live app and browser files the switcher copies from and to |
+
+`NEXULON_DATA_DIR` overrides the macOS data root exactly like it does on the
+other platforms.
 
 ## Using it
 
@@ -252,8 +294,11 @@ launching the browser with a chosen profile:
 
 On Linux the same services use their native roots: `$XDG_CONFIG_HOME/google-chrome`,
 `chromium`, `BraveSoftware/Brave-Browser`, `vivaldi`, `microsoft-edge`, and
-`~/.mozilla/firefox`, `~/.librewolf`, `~/.waterfox`. Firefox-family
-`profiles.ini` may sit beside the profile folders, which the loader handles.
+`~/.mozilla/firefox`, `~/.librewolf`, `~/.waterfox`. On macOS they live under
+`~/Library/Application Support/` (`Google/Chrome`, `Chromium`, `BraveSoftware/Brave-Browser`,
+`Vivaldi`, `Microsoft Edge`, `Firefox/Profiles`, `librewolf/Profiles`,
+`Waterfox/Profiles`). Firefox-family `profiles.ini` may sit beside the profile
+folders or one level up, which the loader handles.
 
 These platforms show a **Profiles** chip instead of *Add account*. **Reload
 profiles** re-reads the list, **Open this profile** launches it, and the last
@@ -369,7 +414,7 @@ are switched from the platform header and remembered across launches.
 
 On Windows the native title bar is repainted through DWM to the active theme's
 background, text and border colours, so there is no second dark strip above
-the app and no repeated wordmark. Linux keeps the desktop's own window
+the app and no repeated wordmark. Linux and macOS keep the desktop's own window
 decoration.
 
 ### Feature highlights
@@ -429,7 +474,9 @@ Everything the app owns lives in one folder:
 
 On Linux, read `%APPDATA%\Nexulon Switcher` as
 `${XDG_DATA_HOME:-~/.local/share}/nexulon-switcher` and the WebView2 profile as
-`webview` inside that same folder. The layout below it — `LoginCache`,
+`webview` inside that same folder. On macOS, read it as
+`~/Library/Application Support/Nexulon Switcher`; WKWebView keeps its site data
+in the standard macOS WebKit location. The layout below it — `LoginCache`,
 `Backups`, `Artwork`, `Profiles`, `Settings`, `Platforms.json`,
 `WindowSettings.json`, `logs` — is identical.
 
@@ -447,9 +494,10 @@ platform has no login folder of its own. Renaming an account moves its artwork
 with it, and the files are named from a hash of the name.
 
 The bundled platform pack is merged **additively**: on startup any platform in
-`data/Platforms.default.json` (Windows) or `data/Platforms.linux.json` (Linux)
-that is missing from `Platforms.json` is added and enabled. Existing entries are
-never overwritten, so local edits and folders survive an upgrade.
+`data/Platforms.default.json` (Windows), `data/Platforms.linux.json` (Linux) or
+`data/Platforms.macos.json` (macOS) that is missing from `Platforms.json` is
+added and enabled. Existing entries are never overwritten, so local edits and
+folders survive an upgrade.
 
 `NEXULON_DATA_DIR` overrides the data root (used by the sandbox test) and skips
 the one-time import.
@@ -492,8 +540,33 @@ cargo build --release
 ```
 
 The release binary is self-contained apart from the system WebKitGTK/GTK
-libraries and can be copied like the Windows portable exe. The GitHub Actions
-workflow builds and tests both Windows and Ubuntu 24.04.
+libraries and can be copied like the Windows portable exe.
+
+### macOS
+
+Install the Xcode command-line tools once (`xcode-select --install`), then:
+
+```bash
+cargo build --release
+./target/release/nexulon-switcher
+```
+
+For a universal binary that runs on Apple silicon and Intel, build both targets
+and combine them:
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo build --release --target aarch64-apple-darwin
+cargo build --release --target x86_64-apple-darwin
+lipo -create target/aarch64-apple-darwin/release/nexulon-switcher \
+  target/x86_64-apple-darwin/release/nexulon-switcher \
+  -output /tmp/nexulon-switcher
+```
+
+The GitHub Actions workflow builds and tests Windows, Ubuntu 24.04 and macOS,
+and packages a universal `.app` zip. That bundle is ad-hoc signed, not
+notarized; a Developer ID certificate can be added to the `codesign` step for a
+distributed build.
 
 ### Installer (Windows)
 
@@ -516,27 +589,28 @@ can be regenerated with `python tools\make_installer_art.py`.
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.rs` | tao window + wry WebView host (WebView2/WebKitGTK), Windows caption colours, `WebContext` profile path, IPC workers, `--dump` |
+| `src/main.rs` | tao window + wry WebView host (WebView2/WebKitGTK/WKWebView), Windows caption colours, `WebContext` profile path, IPC workers, `--dump` |
 | `src/bridge.rs` | JSON dispatch (`bootstrap`, `accounts`, `switch`, `artwork_set`, `valorant_card`, `riot_profile`, `restore`, ...) |
 | `src/engine.rs` | switching engine (copy out/in, clear, ids, registry/process backends, launch, profile mode, artwork, trash/restore) |
 | `src/platforms.rs` | `Platforms.json` model, switch mode, category grouping, profile discovery and launch arguments |
-| `src/config.rs` | Windows/XDG data-folder resolution, WebView profile path, one-time data import, platform-pack merge |
+| `src/config.rs` | Windows/XDG/macOS data-folder resolution, WebView profile path, one-time data import, platform-pack merge |
 | `src/http.rs` | small WinHTTP client used for Riot and card art requests (no TLS crate) |
-| `src/http_linux.rs` | Linux client over rustls/ureq with the same response surface |
+| `src/http_unix.rs` | Linux/macOS client over rustls/ureq with the same response surface |
 | `src/riot.rs` | opt-in Valorant card fetch: token exchange, write-back, region, loadout, art |
 | `src/profile.rs` | cached Riot rank/peak/level/title/sprays, catalog and rank-icon cache |
 | `src/localmeta.rs` | Steam/Chrome/Firefox/Claude names and pictures from local files |
 | `src/session.rs` | `.nexulon` session packages: store-only ZIP writer/reader, manifest, export and collision-safe import |
 | `src/dialog.rs` | native Windows image, package-open, package-save and folder dialogs |
-| `src/dialog_linux.rs` | XDG-portal pickers with the same call surface |
+| `src/dialog_unix.rs` | XDG-portal (Linux) and system panel (macOS) pickers with the same call surface |
 | `src/assets.rs` | embedded platform SVGs, returned raw and tinted by CSS |
 | `web/index.html` | app shell and overlays |
 | `web/style.css` | dark and light theme tokens, layout, card covers, drawers, responsive rules |
 | `web/app.js` | UI state, IPC, palette, settings, artwork, drag ordering, session dialogs, toasts |
-| `.github/` | issue forms, contribution guide and the Windows + Linux build workflow |
+| `.github/` | issue forms, contribution guide and the Windows + Linux + macOS build workflow |
 | `assets/platforms/` | bundled platform SVGs |
 | `data/Platforms.default.json` | Windows platform pack (45 services, grouped by category) |
 | `data/Platforms.linux.json` | Linux platform pack with XDG paths |
+| `data/Platforms.macos.json` | macOS platform pack with Application Support paths |
 | `installer/` | WiX source, setup wrapper, license, artwork, WebView2 redist, build scripts |
 | `tools/make_icon.py` | builds `assets/icon-source.svg` into the PNG, ICO and raw RGBA used by the app |
 | `tools/sandbox_test.py` | end-to-end engine test against a throwaway data dir |
@@ -602,7 +676,7 @@ Never point `--dump switch` at real data unless you intend to switch.
   and never overwrites an account unless **Replace** is selected.
 - Launcher folders can be typed in or found with **Detect**; paths support the
   usual `%AppData%`, `%LocalAppData%`, `%ProgramFiles%` variables on Windows
-  and `~`, `$HOME`, `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` on Linux.
+  and `~`, `$HOME`, `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` on Linux and macOS.
 - A `%Platform_Folder%` path falls back to the folder of the configured exe, so
   platforms with a non-standard install still find their login files.
 - The Valorant fetch prefers the running Riot Client's loopback API, so the

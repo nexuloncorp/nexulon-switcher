@@ -24,7 +24,7 @@ winreg = "0.56.0"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
 

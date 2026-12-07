@@ -5,10 +5,10 @@
 //! and desktop apps.
 //!
 //! The window is a native tao window hosting the platform webview (WebView2 on
-//! Windows, WebKitGTK on Linux). The page is compiled into the executable, so
-//! the portable build is one file and there is no local web server. Requests
-//! travel over the webview IPC channel and are executed on a worker thread so
-//! the interface never blocks during a switch.
+//! Windows, WebKitGTK on Linux, WKWebView on macOS). The page is compiled into
+//! the executable, so the portable build is one file and there is no local web
+//! server. Requests travel over the webview IPC channel and are executed on a
+//! worker thread so the interface never blocks during a switch.
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -18,13 +18,13 @@ mod config;
 #[cfg(windows)]
 mod dialog;
 #[cfg(not(windows))]
-#[path = "dialog_linux.rs"]
+#[path = "dialog_unix.rs"]
 mod dialog;
 mod engine;
 #[cfg(windows)]
 mod http;
 #[cfg(not(windows))]
-#[path = "http_linux.rs"]
+#[path = "http_unix.rs"]
 mod http;
 mod localmeta;
 mod platforms;

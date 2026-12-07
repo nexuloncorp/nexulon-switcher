@@ -8,6 +8,7 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/platforms");
     println!("cargo:rerun-if-changed=data/Platforms.default.json");
     println!("cargo:rerun-if-changed=data/Platforms.linux.json");
+    println!("cargo:rerun-if-changed=data/Platforms.macos.json");
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let _ = embed_resource::compile("assets/nexulon.rc", embed_resource::NONE);

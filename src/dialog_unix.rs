@@ -1,11 +1,13 @@
 // Copyright (C) 2026 Nexulon Corp. All rights reserved.
 // See LICENSE for the terms.
 
-//! Native file pickers for Linux.
+//! Native file pickers for Linux and macOS.
 //!
-//! The `xdg-portal` backend talks to the desktop's file chooser over D-Bus, so
-//! the app does not need to spin up GTK on the IPC worker thread. Blocking calls
-//! are used because every caller already runs off the window thread.
+//! On Linux the `xdg-portal` backend talks to the desktop's file chooser over
+//! D-Bus, so the app does not need to spin up GTK on the IPC worker thread.
+//! macOS uses the system `NSOpenPanel` / `NSSavePanel` through the same rfd
+//! surface. Blocking calls are used because every caller already runs off the
+//! window thread.
 
 use std::path::PathBuf;
 

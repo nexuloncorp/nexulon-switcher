@@ -199,10 +199,19 @@ fn open_in_shell(path: &Path) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn open_in_shell(path: &Path) -> Result<(), String> {
     std::process::Command::new("xdg-open")
         .arg(path.display().to_string())
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open {}: {error}", path.display()))
+}
+
+#[cfg(target_os = "macos")]
+fn open_in_shell(path: &Path) -> Result<(), String> {
+    std::process::Command::new("open")
+        .arg(path)
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("Could not open {}: {error}", path.display()))
@@ -217,13 +226,18 @@ fn open_document(path: &Path) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn open_document(path: &Path) -> Result<(), String> {
     std::process::Command::new("xdg-open")
         .arg(path.display().to_string())
         .spawn()
         .map(|_| ())
         .map_err(|error| format!("Could not open {}: {error}", path.display()))
+}
+
+#[cfg(target_os = "macos")]
+fn open_document(path: &Path) -> Result<(), String> {
+    open_in_shell(path)
 }
 
 fn now_seconds() -> u64 {
@@ -421,19 +435,19 @@ fn set_autostart(enabled: bool) -> Result<Value, String> {
 
 /// Linux follows the XDG autostart spec: one .desktop file in the user's
 /// config home, no registry and no elevation.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn autostart_file() -> PathBuf {
     config::appdata()
         .join("autostart")
         .join("nexulon-switcher.desktop")
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn autostart_enabled() -> bool {
     autostart_file().is_file()
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn set_autostart(enabled: bool) -> Result<Value, String> {
     let path = autostart_file();
     if !enabled {
@@ -460,6 +474,61 @@ fn set_autostart(enabled: bool) -> Result<Value, String> {
          Categories=Utility;\n"
     );
     std::fs::write(&path, desktop).map_err(|e| e.to_string())?;
+    Ok(json!({ "enabled": true }))
+}
+
+/// macOS uses a per-user LaunchAgent in `~/Library/LaunchAgents`.
+#[cfg(target_os = "macos")]
+fn autostart_file() -> PathBuf {
+    config::home()
+        .join("Library")
+        .join("LaunchAgents")
+        .join("com.nexuloncorp.nexulon-switcher.plist")
+}
+
+#[cfg(target_os = "macos")]
+fn autostart_enabled() -> bool {
+    autostart_file().is_file()
+}
+
+#[cfg(target_os = "macos")]
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+#[cfg(target_os = "macos")]
+fn set_autostart(enabled: bool) -> Result<Value, String> {
+    let path = autostart_file();
+    if !enabled {
+        match std::fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+        return Ok(json!({ "enabled": false }));
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let plist = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+         \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+         <plist version=\"1.0\">\n\
+         <dict>\n\
+         \x20 <key>Label</key><string>com.nexuloncorp.nexulon-switcher</string>\n\
+         \x20 <key>ProgramArguments</key>\n\
+         \x20 <array><string>{}</string></array>\n\
+         \x20 <key>RunAtLoad</key><true/>\n\
+         \x20 <key>LimitLoadToSessionType</key><string>Aqua</string>\n\
+         </dict>\n\
+         </plist>\n",
+        xml_escape(&exe.display().to_string())
+    );
+    std::fs::write(&path, plist).map_err(|e| e.to_string())?;
     Ok(json!({ "enabled": true }))
 }
 
@@ -1013,7 +1082,7 @@ fn auto_detect(params: &Value) -> Result<Value, String> {
     for drive in ["C:", "D:", "E:", "F:", "G:", "H:", "I:", "J:"] {
         roots.push(Path::new(drive).to_path_buf());
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     let mut roots = vec![
         Path::new("/usr/bin").to_path_buf(),
         Path::new("/usr/local/bin").to_path_buf(),
@@ -1023,11 +1092,20 @@ fn auto_detect(params: &Value) -> Result<Value, String> {
         config::localappdata().join("applications"),
         config::home().join(".local").join("bin"),
     ];
+    #[cfg(target_os = "macos")]
+    let mut roots = vec![
+        Path::new("/Applications").to_path_buf(),
+        config::home().join("Applications"),
+        Path::new("/opt/homebrew/bin").to_path_buf(),
+        Path::new("/usr/local/bin").to_path_buf(),
+    ];
     if exe_name.is_empty() {
         return Ok(json!({ "folder": "", "found": false }));
     }
+    // macOS app bundles add `Foo.app/Contents/MacOS/` in front of the binary.
+    let depth = if cfg!(target_os = "macos") { 4 } else { 3 };
     for root in roots.drain(..) {
-        if let Some(found) = find_file(&root, &exe_name, 3) {
+        if let Some(found) = find_file(&root, &exe_name, depth) {
             let folder = found
                 .parent()
                 .map(|p| p.display().to_string())

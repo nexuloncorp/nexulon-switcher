@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Nexulon Corp. All rights reserved.
 // See LICENSE for the terms.
 
-//! Minimal HTTPS client for Linux.
+//! Minimal HTTPS client for Linux and macOS.
 //!
-//! Windows uses WinHTTP so the executable can stay self-contained. Linux builds
+//! Windows uses WinHTTP so the executable can stay self-contained. Unix builds
 //! use a small Rust TLS stack instead, which keeps the same `request` API and
 //! the same redirect/response handling without linking a system HTTP library.
 
@@ -65,8 +65,8 @@ pub fn request(
 }
 
 /// The Riot Client's local API uses a self-signed certificate. That client does
-/// not exist on Linux, and the bundled TLS stack intentionally validates every
-/// certificate, so local token reads are unavailable here.
+/// not exist on Linux or macOS, and the bundled TLS stack intentionally
+/// validates every certificate, so local token reads are unavailable here.
 pub fn request_local(
     _method: &str,
     _url: &str,

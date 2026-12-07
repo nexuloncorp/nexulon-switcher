@@ -1229,8 +1229,8 @@ fn taskkill(exe: &str, force: bool) {
 }
 
 /// Normalized process name: drop a path and a trailing `.exe`, then lowercase.
-/// Linux definitions use bare names, while a package written on Windows may
-/// still say `Discord.exe`.
+/// Linux and macOS definitions use bare names, while a package written on
+/// Windows may still say `Discord.exe`.
 #[cfg(not(windows))]
 fn image_key(name: &str) -> String {
     let base = Path::new(name)
@@ -1242,7 +1242,7 @@ fn image_key(name: &str) -> String {
 }
 
 /// PIDs whose `comm` or executable basename matches `exe` exactly.
-#[cfg(not(windows))]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn pids_for(exe: &str) -> Vec<i32> {
     let wanted = image_key(exe);
     if wanted.is_empty() {
@@ -1276,11 +1276,44 @@ fn pids_for(exe: &str) -> Vec<i32> {
     found
 }
 
+/// macOS has no `/proc`, so ask `ps` for each executable path and compare the
+/// basename. `comm` is the path without arguments, which keeps app bundles with
+/// spaces in their names working.
+#[cfg(target_os = "macos")]
+fn pids_for(exe: &str) -> Vec<i32> {
+    let wanted = image_key(exe);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let Ok(output) = Command::new("ps").args(["-axo", "pid=,comm="]).output() else {
+        return Vec::new();
+    };
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut found = Vec::new();
+    for line in text.lines() {
+        let Some((pid, command)) = line.trim_start().split_once(|c: char| c.is_whitespace()) else {
+            continue;
+        };
+        let Ok(pid) = pid.trim().parse::<i32>() else {
+            continue;
+        };
+        let command = command.trim();
+        if command.is_empty() {
+            continue;
+        }
+        if image_key(command) == wanted {
+            found.push(pid);
+        }
+    }
+    found
+}
+
 #[cfg(not(windows))]
 fn taskkill(exe: &str, force: bool) {
     let signal = if force { libc::SIGKILL } else { libc::SIGTERM };
     for pid in pids_for(exe) {
-        // SAFETY: `pid` came from /proc and `kill` only signals that process.
+        // SAFETY: `pid` was read from the process table and `kill` only
+        // signals that one process.
         unsafe {
             libc::kill(pid, signal);
         }

@@ -1,0 +1,308 @@
+{
+  "Platform-WIP": {},
+  "Platforms": {
+    "Steam": {
+      "Identifiers": [
+        "s",
+        "steam",
+        "valve"
+      ],
+      "ExeLocationDefault": "/Applications/Steam.app/Contents/MacOS/steam_osx",
+      "ExesToEnd": [
+        "steam_osx",
+        "steamwebhelper"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/Steam/config/loginusers.vdf": "loginusers.vdf",
+        "$HOME/Library/Application Support/Steam/config/config.vdf": "config.vdf",
+        "$HOME/Library/Application Support/Steam/ssfn*": "ssfn/"
+      },
+      "UniqueIdFile": "$HOME/Library/Application Support/Steam/config/loginusers.vdf",
+      "UniqueIdMethod": "REGEX",
+      "UniqueIdRegex": "(?s)\"(\\d{17})\"\\s*\\{[^}]*?\"MostRecent\"\\s+\"1\"",
+      "Category": "Game launchers"
+    },
+    "Chrome": {
+      "Identifiers": [
+        "c",
+        "chrome",
+        "googlechrome"
+      ],
+      "ExeLocationDefault": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "ExesToEnd": [
+        "Google Chrome"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$HOME/Library/Application Support/Google/Chrome",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Firefox": {
+      "Identifiers": [
+        "f",
+        "firefox",
+        "mozilla"
+      ],
+      "ExeLocationDefault": "/Applications/Firefox.app/Contents/MacOS/firefox",
+      "ExesToEnd": [
+        "firefox"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "firefox",
+      "ProfileRoot": "$HOME/Library/Application Support/Firefox/Profiles",
+      "ProfileArg": "-profile {path}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Chromium": {
+      "Identifiers": [
+        "chromium"
+      ],
+      "ExeLocationDefault": "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "ExesToEnd": [
+        "Chromium"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$HOME/Library/Application Support/Chromium",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Brave": {
+      "Identifiers": [
+        "b",
+        "brave"
+      ],
+      "ExeLocationDefault": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      "ExesToEnd": [
+        "Brave Browser"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$HOME/Library/Application Support/BraveSoftware/Brave-Browser",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Vivaldi": {
+      "Identifiers": [
+        "v",
+        "vivaldi"
+      ],
+      "ExeLocationDefault": "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+      "ExesToEnd": [
+        "Vivaldi"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$HOME/Library/Application Support/Vivaldi",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Microsoft Edge": {
+      "Identifiers": [
+        "e",
+        "edge",
+        "msedge"
+      ],
+      "ExeLocationDefault": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "ExesToEnd": [
+        "Microsoft Edge"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "chrome",
+      "ProfileRoot": "$HOME/Library/Application Support/Microsoft Edge",
+      "ProfileArg": "--profile-directory={folder}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "LibreWolf": {
+      "Identifiers": [
+        "librewolf"
+      ],
+      "ExeLocationDefault": "/Applications/LibreWolf.app/Contents/MacOS/librewolf",
+      "ExesToEnd": [
+        "librewolf"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "firefox",
+      "ProfileRoot": "$HOME/Library/Application Support/LibreWolf/Profiles",
+      "ProfileArg": "-profile {path}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Waterfox": {
+      "Identifiers": [
+        "waterfox"
+      ],
+      "ExeLocationDefault": "/Applications/Waterfox.app/Contents/MacOS/waterfox",
+      "ExesToEnd": [
+        "waterfox"
+      ],
+      "SwitchMode": "profile",
+      "ProfileList": "firefox",
+      "ProfileRoot": "$HOME/Library/Application Support/Waterfox/Profiles",
+      "ProfileArg": "-profile {path}",
+      "LoginFiles": {},
+      "PathListToClear": [],
+      "Category": "Browsers"
+    },
+    "Discord": {
+      "Identifiers": [
+        "d",
+        "discord"
+      ],
+      "ExeLocationDefault": "/Applications/Discord.app/Contents/MacOS/Discord",
+      "ExesToEnd": [
+        "Discord"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/discord/Local State": "Local State",
+        "$HOME/Library/Application Support/discord/Cookies": "Cookies",
+        "$HOME/Library/Application Support/discord/settings.json": "settings.json",
+        "$HOME/Library/Application Support/discord/Local Storage/leveldb/*": "Local Storage/leveldb/",
+        "$HOME/Library/Application Support/discord/Session Storage/*.log": "Session Storage/",
+        "$HOME/Library/Application Support/discord/Session Storage/*.ldb": "Session Storage/",
+        "$HOME/Library/Application Support/discord/TcNoAccSwitcher-ID.instance": "TcNoAccSwitcher-ID.instance"
+      },
+      "ExitBeforeInteract": true,
+      "UniqueIdFile": "$HOME/Library/Application Support/discord/TcNoAccSwitcher-ID.instance",
+      "UniqueIdMethod": "CREATE_ID_FILE",
+      "Category": "Communication"
+    },
+    "Slack": {
+      "Identifiers": [
+        "slack",
+        "slackapp"
+      ],
+      "ExeLocationDefault": "/Applications/Slack.app/Contents/MacOS/Slack",
+      "ExesToEnd": [
+        "Slack"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/Slack/storage": "storage",
+        "$HOME/Library/Application Support/Slack/Local Storage/leveldb": "Local Storage/leveldb",
+        "$HOME/Library/Application Support/Slack/Network": "Network",
+        "$HOME/Library/Application Support/Slack/Session Storage": "Session Storage",
+        "$HOME/Library/Application Support/Slack/Preferences": "Preferences",
+        "$HOME/Library/Application Support/Slack/Cookies": "Cookies",
+        "$HOME/Library/Application Support/Slack/settings.json": "settings.json"
+      },
+      "ExitBeforeInteract": true,
+      "Category": "Communication"
+    },
+    "Signal": {
+      "Identifiers": [
+        "signal",
+        "signaldesktop"
+      ],
+      "ExeLocationDefault": "/Applications/Signal.app/Contents/MacOS/Signal",
+      "ExesToEnd": [
+        "Signal"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/Signal/config.json": "config.json",
+        "$HOME/Library/Application Support/Signal/db.sqlite": "db.sqlite",
+        "$HOME/Library/Application Support/Signal/db.sqlite-wal": "db.sqlite-wal",
+        "$HOME/Library/Application Support/Signal/db.sqlite-shm": "db.sqlite-shm",
+        "$HOME/Library/Application Support/Signal/sql": "sql",
+        "$HOME/Library/Application Support/Signal/attachments.noindex": "attachments.noindex"
+      },
+      "ExitBeforeInteract": true,
+      "Category": "Communication"
+    },
+    "OBS Studio": {
+      "Identifiers": [
+        "obs"
+      ],
+      "ExeLocationDefault": "/Applications/OBS.app/Contents/MacOS/OBS",
+      "ExesToEnd": [
+        "OBS"
+      ],
+      "PathListToClear": [],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/obs-studio/global.ini": "global.ini",
+        "$HOME/Library/Application Support/obs-studio/basic/*": "basic/",
+        "$HOME/Library/Application Support/obs-studio/TcNoAccSwitcher-ID.instance": "TcNoAccSwitcher-ID.instance"
+      },
+      "AllFilesRequired": true,
+      "UniqueIdFile": "$HOME/Library/Application Support/obs-studio/TcNoAccSwitcher-ID.instance",
+      "UniqueIdMethod": "CREATE_ID_FILE",
+      "Category": "Creation"
+    },
+    "Spotify": {
+      "Identifiers": [
+        "spotify",
+        "spotifydesktop"
+      ],
+      "ExeLocationDefault": "/Applications/Spotify.app/Contents/MacOS/Spotify",
+      "ExesToEnd": [
+        "Spotify"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/Spotify/prefs": "prefs"
+      },
+      "AllFilesRequired": true,
+      "ExitBeforeInteract": true,
+      "UniqueIdFile": "$HOME/Library/Application Support/Spotify/prefs",
+      "UniqueIdMethod": "REGEX",
+      "UniqueIdRegex": "autologin.username=\"([^\"]*)\"",
+      "Category": "Media"
+    },
+    "Claude Desktop": {
+      "Identifiers": [
+        "cd",
+        "claude",
+        "claudedesktop"
+      ],
+      "ExeLocationDefault": "/Applications/Claude.app/Contents/MacOS/Claude",
+      "ExesToEnd": [
+        "Claude"
+      ],
+      "PathListToClear": [
+        "SAME_AS_LOGIN_FILES"
+      ],
+      "LoginFiles": {
+        "$HOME/Library/Application Support/Claude/config.json": "config.json",
+        "$HOME/Library/Application Support/Claude/Network": "Network",
+        "$HOME/Library/Application Support/Claude/Local Storage": "Local Storage",
+        "$HOME/Library/Application Support/Claude/Session Storage": "Session Storage",
+        "$HOME/Library/Application Support/Claude/IndexedDB": "IndexedDB",
+        "$HOME/Library/Application Support/Claude/Local State": "Local State",
+        "$HOME/Library/Application Support/Claude/Preferences": "Preferences",
+        "$HOME/Library/Application Support/Claude/blob_storage": "blob_storage",
+        "$HOME/Library/Application Support/Claude/WebStorage": "WebStorage"
+      },
+      "UniqueIdFile": "$HOME/Library/Application Support/Claude/config.json::$.lastKnownAccountUuid",
+      "UniqueIdMethod": "JSON_SELECT_FIRST",
+      "Category": "AI agents"
+    }
+  },
+  "Reference": {}
+}
