@@ -6,10 +6,8 @@
 
 [![build](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml/badge.svg)](https://github.com/nexuloncorp/nexulon-switcher/actions/workflows/build.yml)
 
-A native desktop account switcher for game launchers, browsers and desktop
-apps, written in Rust and built for **Windows, Linux and macOS**. It keeps the
-habit that matters — **double-click an account to sign in** — in one small, fast
-app with its own look.
+One small, fast account switcher for game launchers, browsers and desktop apps
+on **Windows, Linux and macOS**. **Double-click an account to sign in.**
 
 - One small executable, built in Rust. The window is a native desktop window
   hosting Microsoft Edge **WebView2** on Windows, **WebKitGTK** on Linux and the
