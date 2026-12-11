@@ -65,9 +65,9 @@ jobs:
           if-no-files-found: error
 
   macos:
-    # macos-14 was retired on 2026-11-02; macos-15 stays supported until
-    # November 2027 and ships the Xcode 16 toolchain.
-    runs-on: macos-15
+    # macos-14 was retired on 2026-11-02. macos-latest currently maps to the
+    # macos-26 arm64 image; macos-15 remains the fallback label.
+    runs-on: macos-latest
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
