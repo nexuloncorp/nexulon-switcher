@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push supersedes the previous build instead of stacking queued runs.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows:
     runs-on: windows-latest
