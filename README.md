@@ -32,7 +32,7 @@
 
 > Built for people who keep more than one account per launcher.
 
-Double-click an account and you are signed in - no separate Login button, no
+Double-click an account and you are signed in — no separate Login button, no
 copying gigabytes of browser data. The window is native (**WebView2**,
 **WebKitGTK**, **WKWebView**) and the whole interface is compiled into one small
 executable, so there is no local server and no loose files.
@@ -52,19 +52,17 @@ browsers, AI, chat, cloud and media.
 
 ## Screenshots
 
-| Grid | Tiles |
-| :---: | :---: |
-| <img src="docs/screenshots/grid-view.png" alt="Grid view" width="100%"> | <img src="docs/screenshots/tiles-view.png" alt="Tiles view" width="100%"> |
-| **Details** | |
-| <img src="docs/screenshots/details-view.png" alt="Details view" width="100%"> | |
+| Grid | Tiles | Details |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/grid-view.png" alt="Grid view" width="100%"> | <img src="docs/screenshots/tiles-view.png" alt="Tiles view" width="100%"> | <img src="docs/screenshots/details-view.png" alt="Details view" width="100%"> |
 
 ## Install
 
 Grab the latest build from the [Releases page](https://github.com/nexuloncorp/nexulon-switcher/releases/latest).
 
-- **Windows 10 / 11** - `Nexulon Switcher.exe` portable, or `Nexulon Switcher Setup.exe` for an all-users install. WebView2 is added by the installer when missing.
-- **Linux x86_64** - run `./nexulon-switcher`; needs WebKitGTK 4.1 and GTK 3.
-- **macOS 11+** - drag **Nexulon Switcher.app** to Applications. It is ad-hoc signed, so right-click -> **Open** on first launch.
+- **Windows 10 / 11** — `Nexulon Switcher.exe` portable, or `Nexulon Switcher Setup.exe` for an all-users install. WebView2 is added by the installer when missing.
+- **Linux x86_64** — run `./nexulon-switcher`; needs WebKitGTK 4.1 and GTK 3.
+- **macOS 11+** — drag **Nexulon Switcher.app** to Applications. It is ad-hoc signed, so right-click and choose **Open** on first launch.
 
 Data lives in `%APPDATA%\Nexulon Switcher`, `~/.local/share/nexulon-switcher`
 or `~/Library/Application Support/Nexulon Switcher`. `NEXULON_DATA_DIR`
@@ -72,8 +70,8 @@ overrides the root.
 
 ## Themes
 
-Five dark - **Circuit**, **Aurora**, **Ember**, **Void** (true black), **Mono** -
-and three light - **Frost**, **Daylight**, **Sakura**. Compact density and
+Five dark — **Circuit**, **Aurora**, **Ember**, **Void** (true black), **Mono** -
+and three light — **Frost**, **Daylight**, **Sakura**. Compact density and
 reduced motion are one switch away, and on Windows the title bar is painted to
 match the active theme.
 
@@ -93,8 +91,8 @@ CI builds and tests Windows, Ubuntu 24.04 and macOS.
 
 ## Docs
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) - what to include, and what never to attach.
-- [SECURITY.md](SECURITY.md) - report vulnerabilities privately.
-- [LICENSE](LICENSE) - free to download and use, not open source.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — what to include, and what never to attach.
+- [SECURITY.md](SECURITY.md) — report vulnerabilities privately.
+- [LICENSE](LICENSE) — free to download and use, not open source.
 
 Copyright (C) 2026 Nexulon Corp. All rights reserved.
