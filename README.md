@@ -8,44 +8,24 @@
 
 Small app to switch accounts on **Windows, Linux and macOS**.
 
-- One small executable, built in Rust. The window is a native desktop window
-  hosting Microsoft Edge **WebView2** on Windows, **WebKitGTK** on Linux and the
-  system **WKWebView** on macOS; the page, styles and scripts are compiled into
-  the exe, so there is no local web server and no loose web files.
-- **Double-click an account** to sign in. There is no separate Login button.
-- Platform launchers live in the top bar. By default they collapse into one
-  **folder chip per category** — **Launchers**, **Games**, **Browsers**, **AI**,
-  **Chat**, **Cloud**, **Creation**, **Media** and **Other** — so 45 services
-  fit without a long sideways scroll. Click a folder to pick a service, or turn
-  the folders off in Settings → Platforms to get the flat chip strip back.
-- **45 services out of the box on Windows**, **16 on Linux** and **15 on
-  macOS**: game launchers and games, browsers (Chrome, Edge, Firefox, Brave,
-  Vivaldi, Chromium, LibreWolf, Waterfox, plus Chrome Beta and Canary on
-  Windows), AI agents (Claude Code, Claude Desktop, ChatGPT), communication
-  (Discord, Slack, Teams, Telegram, Signal), productivity (Notion), media
-  (Spotify) and more.
-- Browsers are switched by **opening a chosen profile** instead of copying
-  gigabytes of profile data into the app's data folder.
-- Every account can carry its own **avatar and card cover**. For Riot accounts
-  the Valorant player card can be fetched once, opt-in, from the signed-in
-  client.
-- Riot accounts can also show a **rank, RR and level badge** on the card, with
-  peak rank, title, player card and sprays in a profile drawer.
-- **Steam** personas, **Chrome** Google names and pictures, **Firefox** account
-  names and **Claude** emails are read from local files, so cards fill in
-  themselves without any network call.
-- The app bar carries the Nexulon Corp emblem and wordmark; the About panel
-  shows the full Cyber Circuit lockup, with no build date or version string in
-  the chrome.
-- Deleting an account is immediate: the saved session moves to a recoverable
-  `.trash` folder, so a mistake can still be restored from disk.
-- **Drag an account card** to arrange the roster; the layout is saved as
-  **Custom order** and restored on the next launch. The signed-in account always
-  rises to the first card and drops back into its saved slot afterwards.
-- **Export** one account, a selected batch, every account of a service, or every
-  saved session into a single `.nexulon` package; **Import** accepts one or more
-  packages at once, merging the preview and keeping both copies or replacing
-  the matching accounts.
+> **Double-click an account to sign in.** There is no separate Login button.
+
+The window is native: **WebView2** on Windows, **WebKitGTK** on Linux and
+**WKWebView** on macOS. The page, styles and scripts are compiled into the
+executable, so there is no local web server and no loose web files.
+
+- **45 services on Windows**, **16 on Linux** and **15 on macOS**: game
+  launchers and games, browsers (Chrome, Edge, Firefox, Brave, Vivaldi,
+  Chromium, LibreWolf, Waterfox), AI (Claude Code, Claude Desktop, ChatGPT),
+  chat (Discord, Slack, Teams, Telegram, Signal), Notion, Spotify and more.
+- Browsers switch by **opening a chosen profile**, not by copying gigabytes of
+  profile data.
+- Per-account **avatar and cover**; Riot accounts can fetch their Valorant card,
+  rank, RR and level (Windows only).
+- **Batch selection**, `.nexulon` packages, scheduled backups, drag-to-reorder
+  custom order and eight themes (five dark, three light).
+- Delete is instant but safe: the session moves to a recoverable `.trash`
+  folder on disk.
 
 ## Screenshots
 
@@ -59,656 +39,342 @@ Small app to switch accounts on **Windows, Linux and macOS**.
 
 | | |
 | --- | --- |
-| OS | Windows 10 or Windows 11 (64-bit), Linux on x86_64, or macOS 11+ on Apple silicon or Intel |
-| Windows runtime | Microsoft Edge WebView2 (Evergreen). The installer wraps an MSI that bundles the WebView2 bootstrapper and installs it silently when the machine lacks it. Windows 11 already ships it. |
-| Linux runtime | WebKitGTK 4.1 and GTK 3, usually already installed by the distribution |
-| macOS runtime | The system WKWebView; no separate runtime to install |
-| Portable exe | No installer, no admin |
-| Setup.exe | Per-machine install to `C:\Program Files`, one UAC prompt |
+| OS | Windows 10/11 (64-bit), Linux on x86_64, or macOS 11+ (Apple silicon or Intel) |
+| Windows | Microsoft Edge WebView2; the installer adds it silently when missing (Windows 11 ships it) |
+| Linux | WebKitGTK 4.1 and GTK 3, usually already installed |
+| macOS | The system WKWebView, nothing to install |
 
-The Windows exe links the static C runtime, so it does not need the Visual C++
+The Windows exe links the static C runtime, so it needs no Visual C++
 redistributable.
 
 ## Install
 
-### Portable
+### Windows
 
-Run `Nexulon Switcher.exe` from anywhere. Settings and saved logins live in
-`%APPDATA%\Nexulon Switcher`, so the exe itself stays portable. The WebView2
-profile is written to `%LOCALAPPDATA%\Nexulon Switcher\WebView2`, never next to
-the exe — that is what lets the same binary run from `Program Files`.
+**Portable** — run `Nexulon Switcher.exe` from anywhere. Settings and saved
+logins live in `%APPDATA%\Nexulon Switcher`; the WebView2 profile goes to
+`%LOCALAPPDATA%\Nexulon Switcher\WebView2`, so the exe can even run from
+`Program Files`.
 
-### Installer
-
-Double-click `Nexulon Switcher Setup.exe` and approve the UAC prompt. The setup
-executable extracts its embedded MSI to a temporary folder and hands it to
-Windows Installer, so Apps & features keeps one entry.
-
-- Installs for all users to `C:\Program Files\Nexulon Switcher`.
-- Adds a common Start Menu shortcut and a public desktop shortcut.
-- Installs `LICENSE.txt` next to the exe.
-- Installing a newer download over an existing install upgrades it in place;
-  saved accounts and settings in `%APPDATA%` are left untouched.
-- Registers in Apps & features for a clean uninstall.
-- Runs `redist\MicrosoftEdgeWebView2Setup.exe /silent /install` only when no
-  machine-wide WebView2 runtime is found; the runtime stays installed after the
-  switcher is removed because other apps rely on it.
+**Installer** — run `Nexulon Switcher Setup.exe` and approve the UAC prompt. It
+installs for all users to `C:\Program Files\Nexulon Switcher`, adds Start Menu
+and desktop shortcuts, registers in Apps & features, and upgrades in place
+without touching `%APPDATA%`. The WebView2 runtime is installed only when no
+machine-wide copy exists.
 
 ### Linux
-
-Run the Linux binary from anywhere:
 
 ```bash
 ./nexulon-switcher
 ```
 
-The Linux build keeps the same switching, package, backup and appearance
-features, with platform-native replacements for the Windows pieces:
+Same features, with native replacements for the Windows pieces: **WebKitGTK**
+for the window, **XDG portals** for pickers, `/proc` + signals for process
+control, **XDG autostart** for start-at-login, and `xdg-open` for folders and
+logs. The pack covers Steam, eight Chromium/Firefox browsers, Discord, Slack,
+Telegram, Signal, OBS Studio, Spotify and Claude Code. Riot integrations are
+Windows-only and hidden.
 
-- **WebKitGTK** hosts the window instead of WebView2.
-- **XDG desktop portal** powers the image, `.nexulon` and folder pickers.
-- Process control reads `/proc` and signals the matching PID instead of using
-  `tasklist` / `taskkill`.
-- **XDG autostart** writes `~/.config/autostart/nexulon-switcher.desktop`
-  instead of a registry value.
-- `xdg-open` opens folders and the log file instead of Explorer and Notepad.
-
-The bundled install pack is Linux-specific: Steam, eight Chromium/Firefox
-browsers (Chrome, Chromium, Firefox, Brave, Vivaldi, Edge, LibreWolf and
-Waterfox), Discord, Slack, Telegram, Signal, OBS Studio, Spotify and Claude
-Code. Steam reads `~/.local/share/Steam`, browser profiles come from
-`~/.config` or the browser's home folder, and chat apps use their normal XDG
-configuration directories. Services that do not ship a Linux desktop client
-stay out of the Linux pack, so the rail does not fill with launchers that can
-never be found.
-
-The Riot Client integrations (Valorant card art, Riot rank and profile
-refresh) are Windows-only and are hidden on Linux because there is no Linux
-Riot Client to read.
-
-Linux data lives in XDG folders instead of `%APPDATA%`:
-
-| Path | Contents |
-| --- | --- |
-| `${XDG_DATA_HOME:-~/.local/share}/nexulon-switcher` | saved logins, settings, packages, artwork and the WebKit profile |
-| `${XDG_CONFIG_HOME:-~/.config}/autostart/nexulon-switcher.desktop` | optional start-at-login entry |
-| `${XDG_CONFIG_HOME:-~/.config}/discord`, `Slack`, `Signal`, ... | live files the switcher copies from and to |
-
-`NEXULON_DATA_DIR` overrides the Linux data root exactly like it does on
-Windows.
+Data lives in XDG folders: saved logins, settings, packages and artwork in
+`${XDG_DATA_HOME:-~/.local/share}/nexulon-switcher`, the autostart entry in
+`~/.config/autostart/nexulon-switcher.desktop`. `NEXULON_DATA_DIR` overrides the
+root.
 
 ### macOS
 
-The release download is a universal `.app` bundle. Move **Nexulon Switcher.app**
-to Applications and double-click it. The bundle is ad-hoc signed, not notarized,
-so on first launch right-click → **Open** (or allow it in System Settings →
-Privacy & Security).
+The release is a universal `.app` bundle. Move **Nexulon Switcher.app** to
+Applications and double-click it. It is ad-hoc signed, not notarized, so on
+first launch right-click → **Open** (or allow it in System Settings → Privacy &
+Security).
 
-The macOS build keeps the same switching, package, backup and appearance
-features, with platform-native replacements for the Windows pieces:
+**WKWebView** hosts the window, the system **NSOpenPanel/NSSavePanel** powers
+the pickers, `ps` + signals handle processes, start-at-login writes a
+**LaunchAgent**, and `open` reveals folders and logs. The pack covers Steam, the
+same eight browsers, Discord, Slack, Signal, OBS Studio, Spotify and Claude
+Desktop; Claude Code is left out because macOS keeps its credentials in the
+Keychain.
 
-- **WKWebView** hosts the window instead of WebView2.
-- The system **NSOpenPanel / NSSavePanel** powers the image, `.nexulon` and
-  folder pickers.
-- Process control reads the process table with `ps` and signals the matching
-  PID instead of using `tasklist` / `taskkill`.
-- **Launch at login** writes
-  `~/Library/LaunchAgents/com.nexuloncorp.nexulon-switcher.plist` instead of a
-  registry value.
-- `open` opens folders and the log file instead of Explorer and Notepad.
-
-The bundled macOS pack covers Steam, the same eight Chromium/Firefox browsers,
-Discord, Slack, Signal, OBS Studio, Spotify and Claude Desktop. Browser profiles
-come from `~/Library/Application Support/...`; services that have no macOS
-desktop app stay out of the pack. Claude Code is also left out because macOS
-keeps its credentials in the Keychain rather than a file the switcher can copy.
-
-The Riot Client integrations are Windows-only and are hidden on macOS, as they
-are on Linux.
-
-macOS data lives in:
-
-| Path | Contents |
-| --- | --- |
-| `~/Library/Application Support/Nexulon Switcher` | saved logins, settings, packages and artwork |
-| `~/Library/LaunchAgents/com.nexuloncorp.nexulon-switcher.plist` | optional start-at-login agent |
-| `~/Library/Application Support/...` | live app and browser files the switcher copies from and to |
-
-`NEXULON_DATA_DIR` overrides the macOS data root exactly like it does on the
-other platforms.
+Data lives in `~/Library/Application Support/Nexulon Switcher`, with the
+LaunchAgent at `~/Library/LaunchAgents/com.nexuloncorp.nexulon-switcher.plist`.
+`NEXULON_DATA_DIR` overrides the root.
 
 ## Using it
 
-- The top bar starts as **category folders**. Click a folder to open its
-  services and pick one; the folder shows the active service's icon. Switch to
-  the flat strip in **Settings → Platforms → Group services into folders** if
-  you prefer every chip on one row. Either way the rail scrolls sideways on a
-  narrow window and the chips shrink to icons.
-- **Double-click an account** (or select it and press `Enter`) to sign in. A
-  **single click** on an account that has a Riot profile opens that profile;
-  the short delay lets a double-click cancel it and sign in as before.
-- **Select** in the platform header starts a batch: click cards to tick them,
-  use **Select all**, **Clear**, then **Export selected** to save them as one
-  package. `Ctrl+A` selects everything, `Space`/`Enter` toggles the focused card,
-  and `Esc` cancels without exporting.
-- **Grid / Tiles / Details** in the platform header switches how the roster is
-  laid out. Tiles fit more accounts on screen and Details turns each card into
-  a compact row; the choice is remembered across launches.
-- **Drag an account card** onto another to choose where it lands, or use
-  **Move to top / Move up / Move down / Move to bottom** in the card menu. The
-  roster switches to **Custom order**, and that arrangement is kept for the
-  next launch; drag is disabled while searching and on browser-profile
-  platforms. The signed-in card stays pinned first for display and returns to
-  its stored slot when another account is switched in.
-- The card face shows the name, local name and badges only. The **account ID**
-  is kept out of the way in the `⋯` menu header, with **Copy account ID** below
-  it. The same menu opens **Export this session…**, **Import sessions…**,
-  **Rename / Notes / Open folder / Delete**, plus the **Artwork** group:
-  *Add or change picture*, *Add or change cover*, and the matching remove
+- The top bar groups services into **category folders** (Launchers, Games,
+  Browsers, AI, Chat, Cloud, Creation, Media, Other). Click a folder to pick a
+  service, or turn folders off in **Settings → Platforms**.
+- **Double-click** an account, or select it and press `Enter`, to sign in. On
+  Riot accounts a single click opens the profile after a short delay.
+- **Select** in the platform header starts a batch: tick cards, use **Select
+  all** / **Clear**, then **Export selected**. `Ctrl+A` selects everything,
+  `Space`/`Enter` toggles a card, `Esc` cancels.
+- **Grid / Tiles / Details** switches the roster layout; the choice is
+  remembered.
+- **Drag a card** (or use **Move to top/up/down/bottom**) to arrange the
+  roster; the layout is saved as **Custom order**. The signed-in account is
+  promoted to the first card and returns to its slot afterwards.
+- The `⋯` menu holds the account ID, **Export this session…**, **Import
+  sessions…**, **Rename / Notes / Open folder / Delete** and the **Artwork**
   actions.
-- **Add account** captures whatever is signed in right now; **Detect folder**
-  finds the launcher installation. **Import**, **Export** and **Select** in the
-  platform header handle packages and batches for the whole service.
-- The gear opens settings: **General** (launch after switch, clear old login,
-  start at login, session backup/import and scheduled backups), **Look**
-  (theme, accent, density, motion, default order), **Platforms** (services
-  grouped by category, with launcher folders), and **About**.
+- **Add account** captures whatever is signed in now; **Detect folder** finds
+  the launcher install. The gear opens **General**, **Look**, **Platforms** and
+  **About**.
 
 ### Artwork
 
-Each account card can show a small **avatar** next to the name and a wide
-**cover** across the top. Both are chosen per account from the card menu and
-stored in the app's data folder, so they survive renames and reinstalls. The
-cover fades into the card, and the avatar overlaps it, so the name still reads.
-Every card keeps a small avatar circle: if you have not chosen a picture, the
-cover art is cropped into the circle instead of leaving an empty slot or
-dropping initials onto a banner. Fetching a Valorant card also saves the card's
-square icon as the avatar, which then takes over the circle.
+Every card can show an **avatar** and a wide **cover**, chosen per account and
+stored in the data folder. The cover fades into the card and the avatar overlaps
+it. Without a chosen picture the cover is cropped into the avatar circle, and a
+fetched Valorant card also supplies its square icon as the avatar.
 
 ### Session packages
 
-**Export** saves saved sessions as a `.nexulon` package — an uncompressed ZIP
-with a `nexulon.json` manifest and the account folders under `files/`. Each
-account carries its ID, notes and avatar/cover, so a package can be restored on
-another PC without copying the whole data folder.
+**Export** writes saved sessions as a `.nexulon` package: an uncompressed ZIP
+with a `nexulon.json` manifest and account folders under `files/`. Each account
+keeps its ID, notes, avatar and cover, so a package restores on another PC
+without copying the whole data folder.
 
-- **Export this session…** in an account's `⋯` menu saves one account.
-- **Select** in the platform header turns the cards into checkboxes. Tick any
-  accounts, use **Select all** or **Clear**, then **Export selected** to write
-  them into one package. The header count updates as you pick.
-- **Export** in the platform header, or **Export all … sessions** in the menu,
-  saves every account for that service.
-- **Export every session** in Settings → General, or the command palette,
-  saves every copy-mode service into one package.
-- **Import sessions…** accepts several `.nexulon` files at once. The preview
-  merges platforms with the same name, lists the accounts and counts the names
-  that already exist, then adds them. An existing name gets an
-  **“(imported)”** suffix; tick **Replace accounts that already exist** to
-  overwrite the matching accounts instead. A Replace import first saves a
-  **Before import …** safety package in the data folder's `Backups` folder for
-  each package that replaces anything.
-- Exports are read back and checked for integrity before a new file replaces an
-  older package, so a truncated archive is never reported as saved.
-- When several packages are chosen for import, each one is inspected on its own:
-  an unreadable package is reported in the preview without blocking the others.
-  The preview totals accounts, bytes and existing-name conflicts across the
-  whole batch.
-- Browser profiles are not copied, so profile-mode services are left out of
-  exports and skipped on import. Services that are not in this install are
-  skipped too. The rest of a full package still imports.
-- Packages contain saved logins. Treat them like passwords and delete them when
-  they are no longer needed.
+- Export one account from its `⋯` menu, a **selected batch** from the header,
+  every account of a service, or every session from Settings → General.
+- **Import sessions…** accepts several packages at once. The preview merges
+  platforms, lists accounts and counts name clashes; existing names get an
+  **"(imported)"** suffix unless **Replace accounts that already exist** is
+  ticked. A Replace import first writes a **Before import …** safety package.
+- Exports are read back and verified before replacing an older file. Unreadable
+  packages are reported without blocking the rest of a batch.
+- Browser profiles are not copied, so profile-mode services are skipped.
+- Packages contain saved logins: treat them like passwords.
 
 ### Backups
 
-Settings → General → **Backups** can save every session automatically. Turn
-**Scheduled backups** on, then choose daily, weekly or 30-day snapshots, a
-folder (the app's `Backups` folder by default) and how many snapshots to keep.
-A due backup runs shortly after launch and is checked at most once an hour
-while the app is open. **Back up now** writes one immediately and **Open**
-shows the folder.
+Settings → General → **Backups** can snapshot every session automatically.
+Enable **Scheduled backups**, then pick daily, weekly or 30-day snapshots, a
+folder (default: the app's `Backups` folder) and a retention count. A due backup
+runs shortly after launch and is checked at most hourly. **Back up now** writes
+one immediately; **Open** shows the folder.
 
-Automatic snapshots are ordinary `.nexulon` packages, so they import like any
-other backup. Pruning only removes files this feature created, never a package
-you exported by hand. They contain saved logins — point them at a private
-folder or a drive you trust.
+Snapshots are ordinary `.nexulon` packages, and pruning only removes files this
+feature created.
 
-### Profile-mode platforms
+### Browser profiles
 
-Chrome and Firefox are not copied account by account; they are switched by
-launching the browser with a chosen profile:
+Chrome-family and Firefox-family browsers switch by launching a profile:
 
-| Platform | Profile source | Launch |
-| --- | --- | --- |
-| Chrome | `%LocalAppData%\Google\Chrome\User Data` | `chrome.exe --profile-directory=<folder>` |
-| Chrome Beta / Canary | `...\Google\Chrome Beta` / `...\Google\Chrome SxS` | `chrome.exe --profile-directory=<folder>` |
-| Edge | `%LocalAppData%\Microsoft\Edge\User Data` | `msedge.exe --profile-directory=<folder>` |
-| Brave | `%LocalAppData%\BraveSoftware\Brave-Browser\User Data` | `brave.exe --profile-directory=<folder>` |
-| Vivaldi | `%LocalAppData%\Vivaldi\User Data` | `vivaldi.exe --profile-directory=<folder>` |
-| Chromium | `%LocalAppData%\Chromium\User Data` | `chrome.exe --profile-directory=<folder>` |
-| Firefox | `%AppData%\Mozilla\Firefox\Profiles` | `firefox.exe -profile <path>` |
-| LibreWolf / Waterfox | `%AppData%\librewolf\Profiles` / `%AppData%\Waterfox\Profiles` | `-profile <path>` |
-
-On Linux the same services use their native roots: `$XDG_CONFIG_HOME/google-chrome`,
-`chromium`, `BraveSoftware/Brave-Browser`, `vivaldi`, `microsoft-edge`, and
-`~/.mozilla/firefox`, `~/.librewolf`, `~/.waterfox`. On macOS they live under
-`~/Library/Application Support/` (`Google/Chrome`, `Chromium`, `BraveSoftware/Brave-Browser`,
-`Vivaldi`, `Microsoft Edge`, `Firefox/Profiles`, `librewolf/Profiles`,
-`Waterfox/Profiles`). Firefox-family `profiles.ini` may sit beside the profile
-folders or one level up, which the loader handles.
-
-These platforms show a **Profiles** chip instead of *Add account*. **Reload
-profiles** re-reads the list, **Open this profile** launches it, and the last
-opened profile is remembered as the current one. Rename and delete are disabled
-because the profile belongs to the browser, not to the switcher.
-
-### Service groups
-
-Every platform definition can carry a `Category`. The top rail and **Settings →
-Platforms** use it to group services into *Game launchers*, *Games*, *Browsers*,
-*AI agents*, *Communication*, *Cloud & productivity*, *Creation*, *Media* and
-*Other*. Packs written before categories existed are grouped by name, so an old
-`Platforms.json` still lands in the right section.
-
-Installed services show a green **Ready** chip; the rest show **Missing** and
-can be pointed at the right folder from Settings → Platforms. Copy-mode apps
-that keep a normal login folder (Telegram, Signal, Slack, Teams, Notion,
-ChatGPT) use the same save/restore engine as game launchers.
-
-By default the rail shows one folder per category so the whole catalogue is
-reachable without a long scroll. **Group services into folders** turns that on
-or off, and **Show only installed services** trims the folders and search
-palette to installed services; the service that is currently open always stays
-visible.
-
-### Local names and pictures
-
-Cards are filled in from the apps themselves, with no network and no tokens:
-
-| Platform | Read from | Used for |
-| --- | --- | --- |
-| Steam | `config\loginusers.vdf`, `config\avatarcache` | persona name and cached avatar |
-| Chrome | `Local State` → `profile.info_cache`, `Google Profile Picture.png` | Google name and picture |
-| Firefox | `prefs.js` (`identity.fxaccounts…`) | Firefox Account display name |
-| Claude Code | `~\.claude.json`, `~\.claude\.credentials.json` | email and plan |
-| Claude Desktop | `%LocalAppData%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\config.json` | account marker |
-
-These are fallbacks: artwork you choose yourself always wins. The saved folder
-name stays the account name, so switching still targets the right session.
-
-### Valorant player cards
-
-On a Riot account, **Fetch Valorant card…** asks Riot which card the account
-that is currently signed in to the Riot Client has equipped, downloads that
-card's art from valorant-api.com, and stores it as the account's cover. The
-card's square `displayIcon` is saved as the avatar at the same time, so the
-initials are replaced by real art.
-
-This is opt-in and deliberately narrow:
-
-- Only the **currently signed-in** client is read. Saved accounts' tokens are
-  never touched.
-- When the Riot Client is open, the app uses the client's own loopback API
-  (`/entitlements/v1/token` on the lockfile port) and never touches the saved
-  tokens, so the client can stay running.
-- With Riot closed, the app falls back to one refresh-token exchange. Riot
-  rotates the refresh token when it is exchanged; the app writes the new tokens
-  back and keeps a `RiotGamesPrivateSettings.yaml.nexulon-backup` copy, but an
-  interrupted run may ask you to sign in to Riot again.
-
-The dialog names the live account before anything is fetched, and warns when it
-differs from the card you are applying the art to.
-
-### Riot profile, rank and level
-
-**Refresh Riot profile…** on a Riot account collects the current competitive
-tier and RR, the peak tier recorded across seasons, the account level, the
-equipped title, player card and sprays. It is a single token exchange, so one
-refresh rotates the Riot sign-in once instead of once per field.
-
-- The card then shows a **rank chip** with the tier icon and RR, plus a
-  **Lv** chip. An account with no rank this act shows an **Unranked** chip.
-  **View Riot profile** opens a drawer with peak rank, current rating, title,
-  player card, sprays and a per-act season history.
-- Only the account **currently signed in** to the Riot Client can be refreshed.
-  Ranks for saved accounts are snapshots from the last time each one was live;
-  there is no third-party tracker and no Riot ID is sent anywhere.
-- Before writing, the app compares the live account's PUUID (or name) with the
-  saved account. On a mismatch nothing is saved: a second dialog names the live
-  account and offers **Refresh anyway**.
-- Tier names, rank icons and act names come from valorant-api.com and are cached
-  for a week in `Profiles\Riot Games\catalog.json`; rank icons are cached as
-  `rank-<tier>.png`. Listing accounts never waits on the network.
-- Peak rank is the highest tier Riot recorded for a completed act. Riot does not
-  expose the highest point reached inside a season, so a true in-season peak is
-  not available without match-by-match history.
-
-### Keyboard
-
-| Keys | Action |
+| Platform | Profile root (Windows) |
 | --- | --- |
-| `Ctrl+K` | Command palette: every account and action |
-| `Ctrl+F` or `/` | Focus the search box |
-| `Ctrl+1` … `Ctrl+9` | Jump to platform 1–9 |
-| `←` `→` `↑` `↓` | Move across the roster |
-| `Ctrl+↑` / `Ctrl+↓` | Move the selected account up or down in Custom order |
-| `Enter` | Sign in to the selected account; in selection mode, tick or untick it |
-| `Space` | Tick or untick the selected account while selecting |
-| `Ctrl+A` | Select every account while selecting |
-| `Esc` | Cancel selection, clear search, close a menu, or close settings |
+| Chrome / Beta / Canary | `%LocalAppData%\Google\Chrome*` |
+| Edge | `%LocalAppData%\Microsoft\Edge\User Data` |
+| Brave | `%LocalAppData%\BraveSoftware\Brave-Browser\User Data` |
+| Vivaldi | `%LocalAppData%\Vivaldi\User Data` |
+| Chromium | `%LocalAppData%\Chromium\User Data` |
+| Firefox / LibreWolf / Waterfox | `%AppData%\Mozilla\Firefox\Profiles`, `librewolf`, `Waterfox` |
 
-### Look and feel
+Linux uses `$XDG_CONFIG_HOME/...` and `~/.mozilla`, `~/.librewolf`; macOS uses
+`~/Library/Application Support/...`. These platforms show a **Profiles** chip
+instead of *Add account*; **Reload profiles** re-reads the list and **Open this
+profile** launches it. Rename and delete are disabled because the profile
+belongs to the browser.
 
-Eight themes, split evenly into tone groups in Settings → Look: **dark**
-(Cyber Circuit, Aurora, Ember, Void, Mono) and **light** (Frost, Daylight,
-Sakura). Void is a true-black OLED palette; each theme carries its own panel,
-glass, input and shadow tokens so nothing falls back to another theme's navy.
-Six accents adapt to the active tone, so cyan, amber and rose stay readable on
-paper as well as on black. Cards can be comfortable or compact, motion can be
-reduced, and every account card takes a hue from its own name so the roster
-reads at a glance. Three roster layouts — **Grid**, **Tiles** and **Details** —
-are switched from the platform header and remembered across launches.
+### Themes
 
-On Windows the native title bar is repainted through DWM to the active theme's
-background, text and border colours, so there is no second dark strip above
-the app and no repeated wordmark. Linux and macOS keep the desktop's own window
-decoration.
+Eight themes in Settings → Look, split by tone: **dark** — Cyber Circuit,
+Aurora, Ember, Void, Mono — and **light** — Frost, Daylight, Sakura. Void is a
+true-black OLED palette; each theme has its own panel, glass, input and shadow
+tokens. Six accents adapt to the active tone. Cards can be comfortable or
+compact, motion can be reduced, and each card takes a hue from its own name.
+
+On Windows the native title bar is repainted through DWM to the active theme, so
+there is no second dark strip above the app. Linux and macOS keep the desktop's
+own window decoration.
 
 ### Feature highlights
 
 | Feature | What it does |
 | --- | --- |
 | Command palette | `Ctrl+K` fuzzy search across accounts, platforms and actions |
-| Pinned favourites | Pin accounts so they sit above the rest of the roster |
 | Sort modes | Recent first, Name A–Z, Name Z–A, Most used, Custom order |
-| Drag to reorder | Drag cards, use the **Arrange** menu, or press `Ctrl+↑`/`Ctrl+↓`; the custom arrangement is saved per launch and the signed-in card keeps its slot |
-| Batch selection | Tick several cards, select all or clear, and export them together as one package |
-| Session packages | Export one account, a selected batch, one service or every session to a `.nexulon` package; import one or more packages with a merged conflict preview and a pre-replace safety backup |
-| Scheduled backups | Daily, weekly or 30-day `.nexulon` snapshots with folder choice and retention, from Settings → General |
+| Batch selection | Tick cards, select all or clear, export them as one package |
+| Scheduled backups | Daily, weekly or 30-day `.nexulon` snapshots with retention |
 | Live search | Filters names, account IDs and notes as you type |
 | Per-account notes | Free-text notes stored with the saved session |
-| Per-account artwork | Avatar and wide cover image for every account, chosen from the card menu |
-| Valorant player cards | Opt-in fetch of the equipped card art, plus its square icon as the avatar, for the signed-in Riot account — with the Riot Client left open |
-| Riot rank badges | Current tier, RR and account level on the card, with an Unranked chip when there is no rank |
-| Riot profile drawer | Single click opens peak rank, title, player card, sprays and per-act season history |
-| Roster views | Grid, Tiles and Details layouts, remembered per install |
-| Local metadata | Steam, Chrome, Firefox, Claude Code and Claude Desktop names and pictures read from local files |
-| Browser profiles | Chrome and Firefox switch by launching a chosen profile, with no profile copies |
-| Copy ID / Open folder | One click to the account id or its folder on disk |
-| Instant delete | Delete removes the account at once; the session folder is kept in `.trash` for recovery from disk |
-| Themes and density | Five dark and three light themes, six tone-aware accents, compact mode, reduce motion |
-| Cyber Circuit look | Deep-navy surfaces, neon-cyan circuit grid, and the geometric N emblem with wordmark |
-| Toasts | Non-blocking results with an action button where one makes sense |
-| Collapsible rail | Launcher chips become icons instead of overlapping |
-| Installed-only rail | Optional switch hides services that are not installed, while keeping the open one visible |
-| Category folders | One folder chip per service group, with a popover of that category, so 45 services never need a long scroll |
-| Grouped services | Rail and settings group 45 services into launchers, games, browsers, AI, chat, cloud, creation, media and other |
-| Blended title bar | On Windows, DWM paints the native caption in the active theme, so the title bar and app read as one surface |
-| Quiet account IDs | IDs and tags are hidden from card faces and live in the account menu header |
-| More browsers | Edge, Brave, Vivaldi, Chromium, LibreWolf, Waterfox, Chrome Beta and Canary switch by profile |
+| Valorant cards | Opt-in fetch of the equipped card art for the signed-in Riot account |
+| Riot rank badges | Current tier, RR and level on the card, plus a profile drawer |
+| Local metadata | Steam, Chrome, Firefox and Claude names/pictures from local files |
+| Quiet account IDs | IDs live in the account menu, not on the card face |
+| Non-blocking toasts | Results with an action button where one makes sense |
+
+### Keyboard
+
+| Keys | Action |
+| --- | --- |
+| `Ctrl+K` | Command palette |
+| `Ctrl+F` or `/` | Focus search |
+| `Ctrl+1` … `Ctrl+9` | Jump to platform 1–9 |
+| `←` `→` `↑` `↓` | Move across the roster |
+| `Ctrl+↑` / `Ctrl+↓` | Move the selected account in Custom order |
+| `Enter` | Sign in; in selection mode, tick or untick |
+| `Space` | Tick or untick while selecting |
+| `Ctrl+A` | Select every account |
+| `Esc` | Cancel selection, clear search, close a menu or settings |
 
 ## Data
 
-Everything the app owns lives in one folder:
+Everything the app owns lives in one folder (`%APPDATA%\Nexulon Switcher` on
+Windows; XDG data or `~/Library/Application Support` elsewhere):
 
 | Path | Contents |
 | --- | --- |
-| `%APPDATA%\Nexulon Switcher\LoginCache` | saved logins |
-| `%APPDATA%\Nexulon Switcher\LoginCache\<Platform>\order.json` | custom card order for **Custom order** |
-| `%APPDATA%\Nexulon Switcher\Backups` | scheduled and pre-import `.nexulon` snapshots (default folder) |
-| `%APPDATA%\Nexulon Switcher\LoginCache\<Platform>\.trash` | deleted sessions awaiting Undo |
-| `%APPDATA%\Nexulon Switcher\Artwork\<Platform>` | per-account avatars and covers, with an `index.json` |
-| `%APPDATA%\Nexulon Switcher\Profiles\<Platform>\index.json` | cached Riot rank, level, title, card and sprays per account |
-| `%APPDATA%\Nexulon Switcher\Profiles\Riot Games\catalog.json` | cached tier and act names (7 days) |
-| `%APPDATA%\Nexulon Switcher\Profiles\Riot Games\rank-<tier>.png` | cached rank icons |
-| `%APPDATA%\Nexulon Switcher\Platforms.json` | platform definitions |
-| `%APPDATA%\Nexulon Switcher\WindowSettings.json` | enabled platforms and window state |
-| `%APPDATA%\Nexulon Switcher\Settings\*.json` | per-platform settings |
-| `%APPDATA%\Nexulon Switcher\Settings\Nexulon Switcher.json` | app preferences and UI state |
-| `%APPDATA%\Nexulon Switcher\logs\nexulon-switcher.log` | switch log |
-| `%APPDATA%\Nexulon Switcher\.initialized` | first-run marker |
-| `%LOCALAPPDATA%\Nexulon Switcher\WebView2` | WebView2 browser profile |
+| `LoginCache` | Saved logins, plus `<Platform>\order.json` and `.trash` |
+| `Backups` | Scheduled and pre-import `.nexulon` snapshots |
+| `Artwork\<Platform>` | Per-account avatars and covers |
+| `Profiles\<Platform>` | Cached Riot rank, level, title, card and sprays |
+| `Platforms.json` / `WindowSettings.json` | Platform definitions and window state |
+| `Settings\*.json` | App and per-platform preferences |
+| `logs\nexulon-switcher.log` | Switch log |
 
-On Linux, read `%APPDATA%\Nexulon Switcher` as
-`${XDG_DATA_HOME:-~/.local/share}/nexulon-switcher` and the WebView2 profile as
-`webview` inside that same folder. On macOS, read it as
-`~/Library/Application Support/Nexulon Switcher`; WKWebView keeps its site data
-in the standard macOS WebKit location. The layout below it — `LoginCache`,
-`Backups`, `Artwork`, `Profiles`, `Settings`, `Platforms.json`,
-`WindowSettings.json`, `logs` — is identical.
+On first launch the app creates the folder and imports `Platforms.json`,
+`WindowSettings.json`, `LoginCache` and `Settings` once from an earlier
+switcher's folder, guarded by a `.initialized` marker. The bundled platform pack
+is merged additively: new services are added and enabled, existing entries are
+never overwritten.
 
-On first launch the app creates that folder and, if an earlier switcher's data
-folder exists, imports its `Platforms.json`, `WindowSettings.json`, `LoginCache`
-and `Settings` once. The marker file guards the import: after that the other
-folder is never read again, so the old app can be uninstalled safely.
+A trashed session keeps a `.nexulon-trash.json` marker so **Undo** can restore
+both the login and its account ID. Artwork is keyed by account name and follows
+renames.
 
-A trashed session keeps a small `.nexulon-trash.json` marker holding its name and
-account id, because launchers differ in which file stores the id. That is what
-lets **Undo** restore both the session and the id mapping.
-
-Artwork is keyed by account **name**, not by folder, because a profile-mode
-platform has no login folder of its own. Renaming an account moves its artwork
-with it, and the files are named from a hash of the name.
-
-The bundled platform pack is merged **additively**: on startup any platform in
-`data/Platforms.default.json` (Windows), `data/Platforms.linux.json` (Linux) or
-`data/Platforms.macos.json` (macOS) that is missing from `Platforms.json` is
-added and enabled. Existing entries are never overwritten, so local edits and
-folders survive an upgrade.
-
-`NEXULON_DATA_DIR` overrides the data root (used by the sandbox test) and skips
-the one-time import.
+`NEXULON_DATA_DIR` overrides the data root and skips the one-time import.
 
 ## Build
 
-### Windows
+**Windows**
 
 ```powershell
 cargo build --release
 ```
 
-The binary lands in `target\release\nexulon-switcher.exe`. `build.rs` embeds
-`assets\nexulon.ico` plus version information. `.cargo\config.toml` enables the
-static CRT. To keep your checkout path out of the binary, add a remap for your
-own build:
+The binary lands in `target\release\nexulon-switcher.exe`; `build.rs` embeds the
+icon and version info, and `.cargo\config.toml` enables the static CRT.
 
-```powershell
-$env:RUSTFLAGS = '-C target-feature=+crt-static --remap-path-prefix=<your-checkout>=C:\build'
-cargo build --release
-```
-
-### Linux
-
-Install the GTK and WebKitGTK development packages once:
+**Linux**
 
 ```bash
-# Debian / Ubuntu
-sudo apt-get update
 sudo apt-get install --no-install-recommends \
   build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libdbus-1-dev
+cargo build --release
 ```
 
 Fedora uses `gtk3-devel webkit2gtk4.1-devel dbus-devel`; Arch uses
-`gtk3 webkit2gtk-4.1 dbus`. Then:
+`gtk3 webkit2gtk-4.1 dbus`.
+
+**macOS**
 
 ```bash
+xcode-select --install
 cargo build --release
-./target/release/nexulon-switcher
 ```
 
-The release binary is self-contained apart from the system WebKitGTK/GTK
-libraries and can be copied like the Windows portable exe.
-
-### macOS
-
-Install the Xcode command-line tools once (`xcode-select --install`), then:
-
-```bash
-cargo build --release
-./target/release/nexulon-switcher
-```
-
-For a universal binary that runs on Apple silicon and Intel, build both targets
-and combine them:
+For a universal build, add both targets, build each and `lipo -create` the two
+binaries into one:
 
 ```bash
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 cargo build --release --target aarch64-apple-darwin
 cargo build --release --target x86_64-apple-darwin
 lipo -create target/aarch64-apple-darwin/release/nexulon-switcher \
-  target/x86_64-apple-darwin/release/nexulon-switcher \
-  -output /tmp/nexulon-switcher
+  target/x86_64-apple-darwin/release/nexulon-switcher -output /tmp/nexulon-switcher
 ```
 
-The GitHub Actions workflow builds and tests Windows, Ubuntu 24.04 and macOS,
-and packages a universal `.app` zip. That bundle is ad-hoc signed, not
-notarized; a Developer ID certificate can be added to the `codesign` step for a
-distributed build.
+GitHub Actions builds and tests Windows, Ubuntu 24.04 and macOS and packages a
+universal `.app` zip, ad-hoc signed. A Developer ID certificate can be added to
+the `codesign` step for notarized distribution.
 
-### Installer (Windows)
-
-WiX 3.14 binaries are not committed. Download and extract
+**Installer** — WiX 3.14 binaries are not committed. Extract
 `wix314-binaries.zip` from <https://github.com/wixtoolset/wix3/releases>, then:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File installer\build_setup.ps1 -WixDir D:\path\to\wix314
 ```
 
-The script copies the release exe to `installer\payload`, compiles the WiX
-source into `installer\payload\Nexulon Switcher Setup.msi`, then embeds that MSI
-in `Nexulon Switcher Setup.exe` next to the project. The MSI is left in
-`installer\payload` for managed deployment; `installer\build_msi.ps1` builds
-only the MSI. It refuses to build when
-`installer\redist\MicrosoftEdgeWebView2Setup.exe` is missing. Installer artwork
-can be regenerated with `python tools\make_installer_art.py`.
+The script embeds the compiled MSI in `Nexulon Switcher Setup.exe`; the MSI is
+left in `installer\payload` for managed deployment.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `src/main.rs` | tao window + wry WebView host (WebView2/WebKitGTK/WKWebView), Windows caption colours, `WebContext` profile path, IPC workers, `--dump` |
-| `src/bridge.rs` | JSON dispatch (`bootstrap`, `accounts`, `switch`, `artwork_set`, `valorant_card`, `riot_profile`, `restore`, ...) |
-| `src/engine.rs` | switching engine (copy out/in, clear, ids, registry/process backends, launch, profile mode, artwork, trash/restore) |
-| `src/platforms.rs` | `Platforms.json` model, switch mode, category grouping, profile discovery and launch arguments |
-| `src/config.rs` | Windows/XDG/macOS data-folder resolution, WebView profile path, one-time data import, platform-pack merge |
-| `src/http.rs` | small WinHTTP client used for Riot and card art requests (no TLS crate) |
-| `src/http_unix.rs` | Linux/macOS client over rustls/ureq with the same response surface |
-| `src/riot.rs` | opt-in Valorant card fetch: token exchange, write-back, region, loadout, art |
-| `src/profile.rs` | cached Riot rank/peak/level/title/sprays, catalog and rank-icon cache |
-| `src/localmeta.rs` | Steam/Chrome/Firefox/Claude names and pictures from local files |
-| `src/session.rs` | `.nexulon` session packages: store-only ZIP writer/reader, manifest, export and collision-safe import |
-| `src/dialog.rs` | native Windows image, package-open, package-save and folder dialogs |
-| `src/dialog_unix.rs` | XDG-portal (Linux) and system panel (macOS) pickers with the same call surface |
-| `src/assets.rs` | embedded platform SVGs, returned raw and tinted by CSS |
-| `web/index.html` | app shell and overlays |
-| `web/style.css` | dark and light theme tokens, layout, card covers, drawers, responsive rules |
-| `web/app.js` | UI state, IPC, palette, settings, artwork, drag ordering, session dialogs, toasts |
-| `.github/` | issue forms, contribution guide and the Windows + Linux + macOS build workflow |
-| `assets/platforms/` | bundled platform SVGs |
-| `data/Platforms.default.json` | Windows platform pack (45 services, grouped by category) |
-| `data/Platforms.linux.json` | Linux platform pack with XDG paths |
-| `data/Platforms.macos.json` | macOS platform pack with Application Support paths |
-| `installer/` | WiX source, setup wrapper, license, artwork, WebView2 redist, build scripts |
-| `tools/make_icon.py` | builds `assets/icon-source.svg` into the PNG, ICO and raw RGBA used by the app |
-| `tools/sandbox_test.py` | end-to-end engine test against a throwaway data dir |
-| `tools/make_installer_art.py` | generates `installer\banner.bmp` / `dialog.bmp` |
-| `tools/shot.py` | PrintWindow screenshot helper; `--pid` targets one process |
-| `tools/winutil.py` | resize/click/wheel helper for exercising the window |
+| `src/main.rs` | tao window + wry WebView host, IPC workers, `--dump` |
+| `src/bridge.rs` | JSON command dispatch |
+| `src/engine.rs` | Switching engine: copy out/in, clear, launch, trash/restore |
+| `src/platforms.rs` | `Platforms.json` model, categories, profile discovery |
+| `src/config.rs` | Data-folder resolution, platform-pack merge, one-time import |
+| `src/session.rs` | `.nexulon` package writer/reader and collision-safe import |
+| `src/riot.rs` / `src/profile.rs` | Riot card fetch and cached rank/profile data |
+| `src/localmeta.rs` | Steam/Chrome/Firefox/Claude names and pictures |
+| `src/http*.rs` / `src/dialog*.rs` | Per-OS HTTP and file pickers |
+| `web/` | `index.html`, `style.css` and `app.js` compiled into the app |
+| `data/Platforms.*.json` | Windows, Linux and macOS platform packs |
+| `installer/` | WiX source, setup wrapper and build scripts |
+| `tools/` | Sandbox test, icon/artwork builders, screenshot helpers |
 
 ## Debug helpers
 
+`--dump` is compiled out of release builds, so use the debug binary:
+
 ```powershell
-# --dump is compiled out of release builds, so build and use the debug binary.
 cargo build
-target\debug\nexulon-switcher.exe --dump
 target\debug\nexulon-switcher.exe --dump accounts "Riot Games"
 target\debug\nexulon-switcher.exe --dump switch '{"platform":"Riot Games","account":"Name"}'
-target\debug\nexulon-switcher.exe --dump valorant_status
-target\debug\nexulon-switcher.exe --dump riot_profile '{"platform":"Riot Games","account":"Name"}'
-target\debug\nexulon-switcher.exe --dump artwork_set '{"platform":"Steam","account":"Name","kind":"cover","path":"D:/art.png"}'
 target\debug\nexulon-switcher.exe --dump session_export '{"platform":"Steam","account":"Name","path":"D:/Name.nexulon"}'
-target\debug\nexulon-switcher.exe --dump session_export '{"platform":"Steam","accounts":["One","Two"],"path":"D:/Selection.nexulon"}'
-target\debug\nexulon-switcher.exe --dump session_inspect '{"paths":["D:/One.nexulon","D:/Two.nexulon"]}'
-target\debug\nexulon-switcher.exe --dump session_import '{"paths":["D:/One.nexulon","D:/Two.nexulon"],"replace":false}'
-
-# Full add/switch/rename/notes/reorder/export/import/delete/restore round trip in a sandbox
-# (it drives the app through --dump, so point it at the debug build)
-$env:NEXULON_EXE = "target\debug\nexulon-switcher.exe"
-python tools\sandbox_test.py
-
-# Screenshot one window; --pid avoids matching another app by title
-python tools\shot.py --pid 1234 D:\shot.png
+target\debug\nexulon-switcher.exe --dump session_import '{"paths":["D:/One.nexulon"],"replace":false}'
 ```
 
-`--dump` and `NEXULON_EVAL` work on both platforms. The screenshot and window
-helpers under `tools/` use Win32, so they are Windows-only.
+Run the full sandbox round trip (add/switch/rename/notes/reorder/export/import/
+delete/restore) with:
 
-`NEXULON_EVAL` runs one JavaScript snippet ~2.6 s after startup; it exists so the
-interface can be driven by automated screenshot checks. Like `--dump`, it is
-compiled out of release builds.
+```powershell
+$env:NEXULON_EXE = "target\debug\nexulon-switcher.exe"
+python tools\sandbox_test.py
+```
 
-Never point `--dump switch` at real data unless you intend to switch.
-`--dump valorant_card` will also be refused while a Riot process is running.
+`NEXULON_EVAL` runs one JavaScript snippet after startup for automated UI
+checks and is also debug-only. The `tools/` screenshot and window helpers use
+Win32 and are Windows-only. Never point `--dump switch` at real data unless you
+intend to switch.
 
 ## Behaviour notes
 
 - Switching kills the launcher processes, optionally clears the live login
-  files, copies the saved account over them, and relaunches the launcher.
-- Profile-mode platforms (Chrome, Firefox) never copy data: switching closes the
-  browser and relaunches it with the chosen profile, then records that profile
-  as `LastAccount`.
-- The two switches in settings are persisted app-wide, not per platform.
-- Rename/notes/delete operate on the saved logins in the Nexulon data folder.
-- Dragging cards, the card menu's **Arrange** actions and `Ctrl+↑`/`Ctrl+↓`
-  persist the complete order in `order.json` and select **Custom order**. The
-  signed-in account is promoted to the first card for display without changing
-  its stored slot, so switching to another account drops it back where it was
-  arranged. The other sort modes still put the signed-in account and pinned
-  favourites first.
-- Delete never erases: the session folder is renamed into
-  `LoginCache\<Platform>\.trash\<name>.<unix>`. Only an explicit trash purge
-  would remove it, and the app does not offer one.
-- Session packages are uncompressed ZIP files with a JSON manifest. Import only
-  accepts relative paths inside each account folder, verifies every file's CRC,
-  and never overwrites an account unless **Replace** is selected.
-- Launcher folders can be typed in or found with **Detect**; paths support the
-  usual `%AppData%`, `%LocalAppData%`, `%ProgramFiles%` variables on Windows
-  and `~`, `$HOME`, `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` on Linux and macOS.
-- A `%Platform_Folder%` path falls back to the folder of the configured exe, so
-  platforms with a non-standard install still find their login files.
-- The Valorant fetch prefers the running Riot Client's loopback API, so the
-  client can stay open and no token is rewritten. With Riot closed it uses the
-  live refresh token, writes the rotated token back, and keeps
-  `RiotGamesPrivateSettings.yaml.nexulon-backup` next to it. It never reads
-  tokens for saved accounts.
-- Riot profile refreshes follow the same rule and refuse to overwrite a saved
-  account when a different account is signed in; the UI asks before forcing it.
-  Rank data is a snapshot per account, updated only when that account is live.
+  files, copies the saved account over them and relaunches the launcher.
+- Profile-mode browsers are closed and relaunched with the chosen profile, then
+  that profile is recorded as `LastAccount`.
+- Rename, notes and delete operate on the saved logins in the Nexulon folder;
+  delete renames the session into `.trash` and never erases it.
+- Packages are store-only ZIPs with a JSON manifest; import accepts only
+  relative paths, verifies every CRC and never overwrites without **Replace**.
+- Launcher folders support `%AppData%`, `%LocalAppData%`, `%ProgramFiles%` on
+  Windows and `~`, `$HOME`, `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` elsewhere.
+- Riot fetches read only the currently signed-in client, prefer its loopback API
+  and never touch tokens saved for other accounts.
 
 ## Contributing
 
 Bugs and ideas go to [Issues](https://github.com/nexuloncorp/nexulon-switcher/issues).
-See [CONTRIBUTING.md](CONTRIBUTING.md) for what to include — and never attach
-saved logins, session files or tokens.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for what to include — never attach saved
+logins, session files or tokens.
 
 ## Security
 
 Report vulnerabilities privately through
 [Security advisories](https://github.com/nexuloncorp/nexulon-switcher/security/advisories/new),
-not in a public issue. See [SECURITY.md](SECURITY.md) for scope and what to
-include.
+not a public issue. See [SECURITY.md](SECURITY.md) for scope.
 
 ## License
 
 Copyright (C) 2026 Nexulon Corp. All rights reserved.
 
-Nexulon Switcher is **free to download and use**, for personal or commercial
-purposes. The unmodified app may be run by anyone at no cost.
+Nexulon Switcher is **free to download and use**, personally or commercially.
+It is **not open source**: you may not modify it, create derivative works, or
+publish, redistribute or sell the app or any modified build. The source is
+published for transparency only. See [LICENSE](LICENSE) for the full terms.
 
-It is **not open source**. You may not modify it, create derivative works, or
-publish, redistribute, sublicense or sell the app or any modified build, in
-source or binary form. The source is published for transparency and reference
-only. See [LICENSE](LICENSE) for the full terms.
-
-The bundled WebView2 bootstrapper remains under Microsoft's terms, and each
-platform logo is a trademark of its owner.
+Bundled platform logos remain trademarks of their owners.
